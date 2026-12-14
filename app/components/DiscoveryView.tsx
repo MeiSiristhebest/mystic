@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { safeParseAIJSON } from "@/lib/utils";
+import { authorizedFetch } from "@/lib/ai-session";
 import { 
   User, 
   Compass, 
@@ -154,7 +155,7 @@ export default function DiscoveryView({ onComplete }: { onComplete?: () => void 
         archetypesList: ARCHETYPES.join(", "),
       });
 
-      const resObj = await fetch('/api/ai', {
+      const resObj = await authorizedFetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

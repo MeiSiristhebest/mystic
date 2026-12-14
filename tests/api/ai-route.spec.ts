@@ -1,4 +1,5 @@
 import { generateCacheKey, getCachedResponse, setCachedResponse } from "../../lib/ai-cache";
+import { signSessionToken, verifySessionToken, SESSION_HEADER } from "../../lib/session-token";
 
 /**
  * Regression suite for the /api/ai hardening and the response cache.
@@ -78,6 +79,46 @@ export async function testAiRouteSuite(): Promise<{ passed: number; failed: numb
     last = (await POST(makeRequest({ prompt: "x", config: { provider: "google", model: "m" } }, { headers: { "x-real-ip": limitIp } }))).status;
   }
   check("21st request from one IP is rate limited (429)", last === 429, `got ${last}`);
+
+  // ---- Human verification (Turnstile session) ----
+  const SECRET = "test-session-secret";
+  const { token: goodSession } = await signSessionToken(SECRET);
+  const { token: expiredSession } = await signSessionToken(SECRET, Date.now() - 3_600_000);
+  check("valid session token verifies", await verifySessionToken(SECRET, goodSession));
+  check("expired session token is rejected", !(await verifySessionToken(SECRET, expiredSession)));
+  check("session token signed with another secret is rejected", !(await verifySessionToken("other", goodSession)));
+  const [payloadPart] = goodSession.split(".");
+  const forgedPayload = Buffer.from(JSON.stringify({ exp: Date.now() + 999_999_999 })).toString("base64url");
+  check("tampered payload is rejected", !(await verifySessionToken(SECRET, `${forgedPayload}.${goodSession.split(".")[1]}`)));
+  check("malformed session token is rejected without throwing", !(await verifySessionToken(SECRET, `${payloadPart}.`)) && !(await verifySessionToken(SECRET, "garbage")));
+
+  const { POST: sessionPOST } = await import("../../app/api/session/route");
+  const sessionRequest = (body: unknown) =>
+    new Request("https://mystic.test/api/session", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-real-ip": `192.0.2.${(++ipCounter % 250) + 1}` },
+      body: JSON.stringify(body),
+    }) as any;
+
+  delete process.env.TURNSTILE_SESSION_SECRET;
+  delete process.env.TURNSTILE_SECRET_KEY;
+  const devSession = await sessionPOST(sessionRequest({ token: "x" }));
+  check("/api/session returns 204 when unconfigured outside production", devSession.status === 204, `got ${devSession.status}`);
+
+  process.env.TURNSTILE_SESSION_SECRET = SECRET;
+  const noToken = await sessionPOST(sessionRequest({}));
+  check("/api/session rejects a missing token with 400", noToken.status === 400, `got ${noToken.status}`);
+  const noSecret = await sessionPOST(sessionRequest({ token: "abc" }));
+  check("/api/session fails closed (403) when TURNSTILE_SECRET_KEY is unset", noSecret.status === 403, `got ${noSecret.status}`);
+
+  // /api/ai now requires a valid session header once the session secret is configured.
+  await expectStatus("/api/ai without session header is rejected", makeRequest({ prompt: "hi", config: { provider: "google", model: "m" } }), 401);
+  const withBadSession = makeRequest({ prompt: "hi", config: { provider: "google", model: "m" } }, { headers: { [SESSION_HEADER]: expiredSession } });
+  await expectStatus("/api/ai with expired session is rejected", withBadSession, 401);
+  const withGoodSession = makeRequest({ prompt: "hi", config: { provider: "google", model: "m" } }, { headers: { [SESSION_HEADER]: goodSession } });
+  await expectStatus("/api/ai with valid session passes the gate (missing key -> 500)", withGoodSession, 500);
+
+  delete process.env.TURNSTILE_SESSION_SECRET;
 
   console.log(`  ${passed} passed, ${failed} failed\n`);
   return { passed, failed };

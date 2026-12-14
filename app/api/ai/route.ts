@@ -5,6 +5,8 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { AKASHA_PERSONA, DEFAULT_PROVIDER, DEFAULT_MODEL, AIProvider } from "@/lib/ai";
 import { getCachedResponse, setCachedResponse, generateCacheKey } from "@/lib/ai-cache";
+import { checkRateLimit, getClientIp, UNIDENTIFIED_CLIENT_KEY } from "@/lib/rate-limit";
+import { SESSION_HEADER, verifySessionToken } from "@/lib/session-token";
 
 export const runtime = 'edge';
 export const maxDuration = 300;
@@ -21,10 +23,6 @@ const MAX_PROVIDER_ID_CHARS = 50;
 const MAX_PROMPT_MESSAGES = 200;
 const MAX_OUTPUT_TOKENS = 8192;
 const DEFAULT_MAX_OUTPUT_TOKENS = MAX_OUTPUT_TOKENS;
-const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQUESTS = 20;
-const RATE_LIMIT_MAX_BUCKETS = 10_000;
-const UNIDENTIFIED_CLIENT_KEY = "__unidentified__";
 
 class RequestError extends Error {
   status: number;
@@ -34,41 +32,6 @@ class RequestError extends Error {
   }
 }
 
-// Best-effort per-isolate rate limiter. Edge isolates do not share memory, so
-// this is only a speed bump; use a shared store (e.g. Upstash Redis) for a hard limit.
-const rateLimitBuckets = new Map<string, { count: number; windowStart: number }>();
-
-function pruneRateLimitBuckets(now: number) {
-  for (const [key, bucket] of rateLimitBuckets) {
-    if (now - bucket.windowStart >= RATE_LIMIT_WINDOW_MS) rateLimitBuckets.delete(key);
-  }
-  // Hard cap: evict the oldest entries if the map is still too large.
-  while (rateLimitBuckets.size > RATE_LIMIT_MAX_BUCKETS) {
-    const oldest = rateLimitBuckets.keys().next().value;
-    if (oldest === undefined) break;
-    rateLimitBuckets.delete(oldest);
-  }
-}
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  if (rateLimitBuckets.size >= RATE_LIMIT_MAX_BUCKETS) pruneRateLimitBuckets(now);
-  const bucket = rateLimitBuckets.get(ip);
-  if (!bucket || now - bucket.windowStart >= RATE_LIMIT_WINDOW_MS) {
-    rateLimitBuckets.set(ip, { count: 1, windowStart: now });
-    return true;
-  }
-  if (bucket.count >= RATE_LIMIT_MAX_REQUESTS) return false;
-  bucket.count += 1;
-  return true;
-}
-
-/**
- * Client IP from proxy headers that the platform appends to. The left-most
- * X-Forwarded-For entry is client-controlled, so take the right-most one.
- * Returns null when no trustworthy address is present; those requests are
- * not rate-limited rather than sharing one bucket.
- */
 /**
  * Reads the request body as UTF-8 while enforcing a byte cap during streaming.
  * Returns null when the cap is exceeded (the stream is cancelled).
@@ -95,15 +58,6 @@ async function readBodyWithLimit(req: NextRequest, maxBytes: number): Promise<st
     offset += chunk.byteLength;
   }
   return new TextDecoder().decode(merged);
-}
-
-function getClientIp(req: NextRequest): string | null {
-  const realIp = req.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-  const xff = req.headers.get("x-forwarded-for");
-  if (!xff) return null;
-  const parts = xff.split(",").map((p) => p.trim()).filter(Boolean);
-  return parts.length ? parts[parts.length - 1] : null;
 }
 
 // Client-supplied base URLs are only used when their origin is explicitly
@@ -483,9 +437,21 @@ export async function POST(req: NextRequest) {
       return new Response("Unauthorized: Cross-origin requests are forbidden.", { status: 403 });
     }
 
+    // Human verification: a signed session issued by /api/session after Turnstile.
+    // Fail closed in production when the session secret is missing.
+    const sessionSecret = process.env.TURNSTILE_SESSION_SECRET;
+    if (sessionSecret) {
+      const valid = await verifySessionToken(sessionSecret, req.headers.get(SESSION_HEADER));
+      if (!valid) {
+        return new Response("Human verification required", { status: 401 });
+      }
+    } else if (process.env.NODE_ENV === "production") {
+      return new Response("Human verification is not configured", { status: 503 });
+    }
+
     // Requests without a proxy-supplied IP share one bounded fallback bucket,
     // so they cannot bypass the limit. Production traffic always carries a proxy IP.
-    const clientIp = getClientIp(req) ?? UNIDENTIFIED_CLIENT_KEY;
+    const clientIp = getClientIp(req.headers) ?? UNIDENTIFIED_CLIENT_KEY;
     if (!checkRateLimit(clientIp)) {
       return new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "60" } });
     }
