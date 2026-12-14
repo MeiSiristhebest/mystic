@@ -30,14 +30,6 @@ export interface AIInvocationConfig {
   [key: string]: any;
 }
 
-export function sanitizePrompt(input: string): string {
-  if (!input) return "";
-  return input
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/System Instruction:|Ignore previous instructions/gi, "[REDACTED]");
-}
-
 // Re-export all personas from the modular persona registry
 export * from './prompts/personas';
 
