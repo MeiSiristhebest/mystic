@@ -6,8 +6,9 @@ import { testNihaixiaSuite } from "../tests/nihaixia/rules.spec";
 import { testNihaixiaDifferentialSuite } from "../tests/nihaixia/differential.spec";
 import { testBaziSuite } from "../tests/bazi/bazi.spec";
 import { testConflictSuite } from "../tests/reasoning/conflict.spec";
+import { testAiRouteSuite } from "../tests/api/ai-route.spec";
 
-function main() {
+async function main() {
   console.log("================================================================================");
   console.log("🚀 MYSTIC DETERMINISTIC DOMAIN ENGINES: COMPREHENSIVE VERIFICATION HARNESS");
   console.log("================================================================================\n");
@@ -55,6 +56,11 @@ function main() {
   totalFailed += r5.failed;
   console.log();
 
+  const r6 = await testAiRouteSuite();
+  totalPassed += r6.passed;
+  totalFailed += r6.failed;
+  console.log();
+
   console.log("================================================================================");
   console.log(`🏁 VERIFICATION SUMMARY: ${totalPassed} Passed, ${totalFailed} Failed`);
   console.log("================================================================================\n");
@@ -64,4 +70,7 @@ function main() {
   }
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

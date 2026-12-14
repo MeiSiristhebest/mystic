@@ -11,20 +11,6 @@ type CacheEntry = {
 const MAX_CACHE_SIZE = 200;
 const cache = new Map<string, CacheEntry>();
 
-/**
- * 32-bit FNV-1a non-cryptographic hash function.
- * Compresses super large prompt payloads into a tiny 8-character hex string.
- */
-function fnv1a(str: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < str.length; i++) {
-    hash ^= str.charCodeAt(i);
-    // imul mimics C-style 32-bit integer multiplication overflow
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16);
-}
-
 export function getCachedResponse(key: string): string | null {
   const entry = cache.get(key);
   if (!entry) return null;
@@ -58,7 +44,13 @@ export function setCachedResponse(key: string, content: string, ttlMs: number = 
   });
 }
 
-export function generateCacheKey(prompt: any, model: string, systemInstruction: string): string {
+/**
+ * Builds a collision-resistant cache key (SHA-256 over the canonical payload).
+ * The payload must include every input that changes the answer, e.g. provider and
+ * generation settings; callers are responsible for passing them in `model`.
+ */
+export async function generateCacheKey(prompt: any, model: string, systemInstruction: string): Promise<string> {
   const payload = JSON.stringify({ prompt, model, systemInstruction });
-  return fnv1a(payload);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }

@@ -529,7 +529,7 @@ export async function POST(req: NextRequest) {
     // the cache key cannot distinguish them, so a hit could leak another caller's answer.
     const cacheKey = userConfig.customApiKey || userConfig.customBaseUrl
       ? undefined
-      : generateCacheKey(prompt, cacheModelKey, systemInstruction);
+      : await generateCacheKey(prompt, cacheModelKey, systemInstruction);
     const cached = cacheKey ? getCachedResponse(cacheKey) : undefined;
     if (cached) {
       return new Response(cached, {
