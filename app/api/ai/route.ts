@@ -9,23 +9,47 @@ import { getCachedResponse, setCachedResponse, generateCacheKey } from "@/lib/ai
 export const runtime = 'edge';
 export const maxDuration = 300;
 
-// --- Request hardening (P0) ---
+// --- Request hardening ---
 // Caps keep a single request from exhausting provider quota / edge memory.
 // The face/palm flow sends a base64 image (<=4MB) inside `prompt`, so the
-// total serialized prompt budget is generous but bounded.
+// raw body budget is generous but bounded.
+const MAX_BODY_CHARS = 7_000_000;
 const MAX_SYSTEM_INSTRUCTION_CHARS = 50_000;
 const MAX_PROMPT_SERIALIZED_CHARS = 6_000_000;
 const MAX_MODEL_ID_CHARS = 100;
 const MAX_OUTPUT_TOKENS = 8192;
+const DEFAULT_MAX_OUTPUT_TOKENS = MAX_OUTPUT_TOKENS;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
+const RATE_LIMIT_MAX_BUCKETS = 10_000;
 
-// Best-effort per-isolate rate limiter. On Edge this Map is per-isolate, so
-// for a distributed limit use a shared store (e.g. Upstash Redis) instead.
+class RequestError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// Best-effort per-isolate rate limiter. Edge isolates do not share memory, so
+// this is only a speed bump; use a shared store (e.g. Upstash Redis) for a hard limit.
 const rateLimitBuckets = new Map<string, { count: number; windowStart: number }>();
+
+function pruneRateLimitBuckets(now: number) {
+  for (const [key, bucket] of rateLimitBuckets) {
+    if (now - bucket.windowStart >= RATE_LIMIT_WINDOW_MS) rateLimitBuckets.delete(key);
+  }
+  // Hard cap: evict the oldest entries if the map is still too large.
+  while (rateLimitBuckets.size > RATE_LIMIT_MAX_BUCKETS) {
+    const oldest = rateLimitBuckets.keys().next().value;
+    if (oldest === undefined) break;
+    rateLimitBuckets.delete(oldest);
+  }
+}
 
 function checkRateLimit(ip: string): boolean {
   const now = Date.now();
+  if (rateLimitBuckets.size >= RATE_LIMIT_MAX_BUCKETS) pruneRateLimitBuckets(now);
   const bucket = rateLimitBuckets.get(ip);
   if (!bucket || now - bucket.windowStart >= RATE_LIMIT_WINDOW_MS) {
     rateLimitBuckets.set(ip, { count: 1, windowStart: now });
@@ -36,25 +60,47 @@ function checkRateLimit(ip: string): boolean {
   return true;
 }
 
-function isSafeCustomBaseUrl(raw: string): boolean {
-  try {
-    const url = new URL(raw);
-    if (url.protocol === "https:") return true;
-    // Local OpenAI-compatible servers (Ollama etc.) are the only http exception.
-    return (
-      url.protocol === "http:" &&
-      (url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]")
-    );
-  } catch {
-    return false;
-  }
+/**
+ * Client IP from proxy headers that the platform appends to. The left-most
+ * X-Forwarded-For entry is client-controlled, so take the right-most one.
+ * Returns null when no trustworthy address is present; those requests are
+ * not rate-limited rather than sharing one bucket.
+ */
+function getClientIp(req: NextRequest): string | null {
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const xff = req.headers.get("x-forwarded-for");
+  if (!xff) return null;
+  const parts = xff.split(",").map((p) => p.trim()).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : null;
+}
+
+// Client-supplied base URLs are only used when their origin is explicitly
+// allowlisted by the operator, e.g. CUSTOM_BASE_URL_ALLOWLIST="https://openrouter.ai,http://localhost:11434".
+// This prevents the route from being turned into an SSRF proxy to arbitrary/internal hosts.
+function getCustomBaseUrlAllowlist(): Set<string> {
+  const raw = process.env.CUSTOM_BASE_URL_ALLOWLIST || "";
+  const origins = raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => {
+      try {
+        return new URL(entry).origin;
+      } catch {
+        return null;
+      }
+    })
+    .filter((o): o is string => Boolean(o));
+  return new Set(origins);
 }
 
 /**
  * Resolve provider credentials without ever leaking server keys to a
- * client-supplied base URL. If the client supplies `customBaseUrl`, it must
- * also supply its own `customApiKey` (BYOK) — server env keys are never
- * sent to a client-chosen endpoint.
+ * client-supplied base URL.
+ * - customBaseUrl: must be on the operator allowlist and must come with the caller's own key (BYOK).
+ * - customApiKey alone: uses the caller's key against the server-configured endpoint.
+ * - neither: uses the server key and endpoint.
  */
 function resolveCredentials(
   userConfig: any,
@@ -66,29 +112,49 @@ function resolveCredentials(
   const customApiKey = userConfig.customApiKey as string | undefined;
 
   if (customBaseUrl) {
-    if (!isSafeCustomBaseUrl(customBaseUrl)) {
-      throw new Error(`Invalid customBaseUrl for ${providerLabel}: https (or http localhost) required`);
+    let origin: string;
+    try {
+      origin = new URL(customBaseUrl).origin;
+    } catch {
+      throw new RequestError(`Invalid customBaseUrl for ${providerLabel}`, 400);
+    }
+    if (!getCustomBaseUrlAllowlist().has(origin)) {
+      throw new RequestError(`customBaseUrl for ${providerLabel} is not on the server allowlist`, 400);
     }
     if (!customApiKey) {
-      throw new Error(`customBaseUrl for ${providerLabel} requires customApiKey (BYOK)`);
+      throw new RequestError(`customBaseUrl for ${providerLabel} requires customApiKey (BYOK)`, 400);
     }
     return { key: customApiKey, baseURL: customBaseUrl };
   }
-  if (!envKey) throw new Error(`${providerLabel} API key is not configured`);
+  if (customApiKey) {
+    return { key: customApiKey, baseURL: envBaseUrl };
+  }
+  if (!envKey) throw new RequestError(`${providerLabel} API key is not configured`, 500);
   return { key: envKey, baseURL: envBaseUrl };
 }
 
 function validateRequestInput(body: any): string | null {
-  const { prompt, systemInstruction, config: userConfig = {} } = body ?? {};
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return "Request body must be a JSON object";
+  }
+  const { prompt, systemInstruction, config: userConfig = {} } = body;
   if (prompt === undefined || prompt === null || prompt === "") {
     return "prompt is required";
+  }
+  if (typeof userConfig !== "object" || userConfig === null || Array.isArray(userConfig)) {
+    return "config must be an object";
   }
   const serialized = typeof prompt === "string" ? prompt : JSON.stringify(prompt);
   if (serialized.length > MAX_PROMPT_SERIALIZED_CHARS) {
     return "prompt exceeds maximum allowed size";
   }
-  if (typeof systemInstruction === "string" && systemInstruction.length > MAX_SYSTEM_INSTRUCTION_CHARS) {
-    return "systemInstruction exceeds maximum allowed size";
+  if (systemInstruction !== undefined) {
+    if (typeof systemInstruction !== "string") {
+      return "systemInstruction must be a string";
+    }
+    if (systemInstruction.length > MAX_SYSTEM_INSTRUCTION_CHARS) {
+      return "systemInstruction exceeds maximum allowed size";
+    }
   }
   const model = userConfig.model;
   if (model !== undefined && (typeof model !== "string" || model.length === 0 || model.length > MAX_MODEL_ID_CHARS)) {
@@ -179,7 +245,7 @@ async function callAgnesStream(
     apiKey = creds.key;
     agnesBaseUrl = creds.baseURL || "https://apihub.agnes-ai.com/v1";
   } catch (e: any) {
-    return new Response(e?.message || "AGNES credentials are not configured", { status: 500 });
+    return new Response(e?.message || "AGNES credentials are not configured", { status: e?.status || 500 });
   }
 
   const fullMessages: any[] = [];
@@ -194,7 +260,7 @@ async function callAgnesStream(
   };
 
   if (userConfig.temperature !== undefined) agnesConfig.temperature = userConfig.temperature;
-  if (userConfig.maxOutputTokens !== undefined) agnesConfig.max_tokens = userConfig.maxOutputTokens;
+  agnesConfig.max_tokens = userConfig.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
   if (userConfig.response_format === "json_object") {
     agnesConfig.response_format = { type: "json_object" };
   }
@@ -366,12 +432,25 @@ export async function POST(req: NextRequest) {
       return new Response("Unauthorized: Cross-origin requests are forbidden.", { status: 403 });
     }
 
-    const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-    if (!checkRateLimit(clientIp)) {
+    const clientIp = getClientIp(req);
+    if (clientIp && !checkRateLimit(clientIp)) {
       return new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "60" } });
     }
 
-    const body = await req.json();
+    const declaredLength = Number(req.headers.get("content-length") || 0);
+    if (declaredLength > MAX_BODY_CHARS) {
+      return new Response("Payload too large", { status: 413 });
+    }
+    const rawBody = await req.text();
+    if (rawBody.length > MAX_BODY_CHARS) {
+      return new Response("Payload too large", { status: 413 });
+    }
+    let body: any;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return new Response("Request body must be valid JSON", { status: 400 });
+    }
     const validationError = validateRequestInput(body);
     if (validationError) {
       return new Response(validationError, { status: 400 });
@@ -413,8 +492,9 @@ export async function POST(req: NextRequest) {
     }
 
     // B. Route to Vercel AI SDK (Standard Provider Registry)
+    // Resolved outside the fallback try-block: config/credential errors must not trigger an Agnes fallback.
+    const { model: modelInstance, modelId, provider } = getLanguageModel(requestedProvider, userConfig);
     try {
-      const { model: modelInstance, modelId, provider } = getLanguageModel(requestedProvider, userConfig);
 
       // Normalize messages for Vercel AI SDK
       const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [];
@@ -445,6 +525,7 @@ export async function POST(req: NextRequest) {
         model: modelInstance,
         messages,
         temperature: userConfig.temperature !== undefined ? userConfig.temperature : 0.7,
+        maxOutputTokens: userConfig.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
         abortSignal: req.signal,
       });
 

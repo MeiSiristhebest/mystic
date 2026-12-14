@@ -59,7 +59,7 @@ const nextConfig: NextConfig = {
               "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' https://fonts.gstatic.com data:",
-              "img-src 'self' data: blob: https://picsum.photos https://www.trustedtarot.com https://raw.githubusercontent.com https://images.unsplash.com https://www.transparenttextures.com",
+              "img-src 'self' data: blob: https://picsum.photos https://www.trustedtarot.com https://raw.githubusercontent.com https://images.unsplash.com https://www.transparenttextures.com https://fastly.jsdelivr.net https://cdn.jsdelivr.net",
               "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com",
               "frame-ancestors 'none'",
               "base-uri 'self'",

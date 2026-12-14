@@ -1,13 +1,14 @@
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
 
 const API_KEY = process.env.AGNES_API_KEY;
 if (!API_KEY) {
   console.error("AGNES_API_KEY is not set. Export it before running this script.");
   process.exit(1);
 }
-const API_URL = process.env.AGNES_API_URL || "https://apihub.agnes-ai.com/v1/images/generations";
+// AGNES_API_URL is the API base (e.g. https://apihub.agnes-ai.com/v1), shared with the app.
+const API_BASE = (process.env.AGNES_API_URL || "https://apihub.agnes-ai.com/v1").replace(/\/+$/, "");
+const API_URL = `${API_BASE}/images/generations`;
 
 const tasks = [
   {
@@ -30,40 +31,38 @@ const tasks = [
   }
 ];
 
-function callAgnesApiWithCurl(task) {
-  const payload = JSON.stringify({
+async function callAgnesApi(task) {
+  // Native fetch: no shell is involved, so env values can never be interpreted as commands.
+  const payload = {
     model: "agnes-image-2.1-flash",
     prompt: `Masterpiece digital art, cinematic lighting, 8k resolution, dark luxury cosmic aesthetic. Deep obsidian black background with rich gold and mystical violet accents. Subject: ${task.prompt}. Photorealistic details, sharp focus, no text, no watermark.`,
     size: task.size,
-    extra_body: {
-      response_format: "url"
-    }
+    extra_body: { response_format: "url" },
+  };
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${API_KEY}` },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(60000),
   });
-
-  const tmpPayload = path.join(__dirname, `tmp_${task.name}.json`);
-  fs.writeFileSync(tmpPayload, payload, 'utf-8');
-
-  try {
-    const cmd = `curl.exe -s -X POST "${API_URL}" -H "Content-Type: application/json" -H "Authorization: Bearer ${API_KEY}" --data-binary @"${tmpPayload}"`;
-    const output = execSync(cmd, { encoding: 'utf-8', timeout: 60000 });
-    const json = JSON.parse(output);
-    if (!json.data?.[0]?.url) {
-      throw new Error("API response error: " + output);
-    }
-    return json.data[0].url;
-  } finally {
-    if (fs.existsSync(tmpPayload)) fs.unlinkSync(tmpPayload);
-  }
+  const text = await res.text();
+  if (!res.ok) throw new Error(`API HTTP ${res.status}: ${text.slice(0, 300)}`);
+  const json = JSON.parse(text);
+  const url = json.data?.[0]?.url;
+  if (!url) throw new Error("API response error: " + text.slice(0, 300));
+  return url;
 }
 
-function downloadFileWithCurl(url, dest) {
-  const cmd = `curl.exe -s -L -o "${dest}" "${url}"`;
-  execSync(cmd, { timeout: 60000 });
-  const stats = fs.statSync(dest);
-  if (stats.size < 50000) {
-    throw new Error(`Downloaded file too small: ${stats.size} bytes`);
+async function downloadFile(url, dest) {
+  if (new URL(url).protocol !== "https:") throw new Error("Refusing non-HTTPS image URL");
+  const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
+  if (!res.ok) throw new Error(`Image download HTTP ${res.status}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length < 50000) {
+    throw new Error(`Downloaded file too small: ${buf.length} bytes`);
   }
-  return stats.size;
+  fs.writeFileSync(dest, buf);
+  return buf.length;
 }
 
 async function generateSingleWithRetry(task, maxRetries = 4) {
@@ -72,9 +71,9 @@ async function generateSingleWithRetry(task, maxRetries = 4) {
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       console.log(`[ATTEMPT ${attempt}/${maxRetries}] Generating ${task.name} with precise prompt...`);
-      const imageUrl = callAgnesApiWithCurl(task);
+      const imageUrl = await callAgnesApi(task);
       console.log(`[DOWNLOADING] ${task.name}...`);
-      const bytes = downloadFileWithCurl(imageUrl, outPath);
+      const bytes = await downloadFile(imageUrl, outPath);
       const kb = (bytes / 1024).toFixed(1);
       console.log(`✨ [SUCCESS] ${task.name} regenerated (${kb} KB)`);
       return { success: true, kb };

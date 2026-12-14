@@ -131,12 +131,27 @@ export class OracleService {
         if (declaredLength > MAX_IMAGE_BYTES) {
           throw new Error("Generated image exceeds size limit");
         }
-        const arrayBuffer = await imgFetch.arrayBuffer();
-        if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
-          throw new Error("Generated image exceeds size limit");
+        // Read incrementally so an oversized body (missing/incorrect Content-Length)
+        // is aborted once it crosses the cap, instead of being fully buffered first.
+        if (!imgFetch.body) throw new Error("Generated image response has no body");
+        const reader = imgFetch.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let received = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          received += value.byteLength;
+          if (received > MAX_IMAGE_BYTES) {
+            await reader.cancel();
+            throw new Error("Generated image exceeds size limit");
+          }
+          chunks.push(value);
         }
-        const buffer = Buffer.from(arrayBuffer);
+        const buffer = Buffer.concat(chunks.map((c) => Buffer.from(c)));
         const contentType = imgFetch.headers.get("content-type") || "image/png";
+        if (!contentType.toLowerCase().startsWith("image/")) {
+          throw new Error("Generated image response is not an image");
+        }
         base64Data = `data:${contentType};base64,${buffer.toString("base64")}`;
       } else {
         const apiKey = process.env.GEMINI_API_KEY;
