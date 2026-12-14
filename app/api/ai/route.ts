@@ -587,7 +587,9 @@ export async function POST(req: NextRequest) {
         // Make the switch visible: the body is Agnes output, not the requested provider.
         const headers = new Headers(fallback.headers);
         headers.set("X-AI-Provider", "agnes");
-        headers.set("X-AI-Fallback-From", String(provider));
+        // Report what the caller asked for, sanitised to printable ASCII so the header cannot throw.
+        const requested = String(requestedProvider || DEFAULT_PROVIDER).replace(/[^\x20-\x7e]/g, "").slice(0, 50);
+        headers.set("X-AI-Fallback-From", requested);
         return new Response(fallback.body, { status: fallback.status, headers });
       }
       throw sdkError;

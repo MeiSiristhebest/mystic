@@ -15,6 +15,8 @@ export function testGarbledTextSuite(): { passed: number; failed: number } {
   check("CJK name is kept", !isGarbledText("李明"));
   check("mojibake is detected (JosÃ©)", isGarbledText("JosÃ©"));
   check("replacement character is detected", isGarbledText("Jos\uFFFD"));
+  check("mojibake from a leading ä byte is detected", isGarbledText("Ã¤"));
+  check("mojibake from a leading â byte is detected (Latin-1 decoded curly quote)", isGarbledText("It\u00e2\u0080\u0099s"));
   check("plain ASCII is kept", !isGarbledText("Ada Lovelace"));
 
   console.log(`  ${passed} passed, ${failed} failed\n`);
