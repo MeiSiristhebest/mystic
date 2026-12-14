@@ -36,7 +36,6 @@ jobs:
         shell: bash
         run: |
           corepack enable
-          corepack prepare pnpm@latest --activate
 
       - name: Setup Node.js 22.x with pnpm Cache
         uses: actions/setup-node@v4

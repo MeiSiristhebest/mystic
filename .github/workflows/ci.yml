@@ -54,7 +54,6 @@ jobs:
         shell: bash
         run: |
           corepack enable
-          corepack prepare pnpm@latest --activate
 
       - name: Setup Node.js 22.x with pnpm Cache
         uses: actions/setup-node@v4
@@ -69,7 +68,7 @@ jobs:
         run: pnpm exec tsc --noEmit
 
       - name: Run Ephemeris & Evidence Graph Test Suite
-        run: pnpm run test
+        run: pnpm run test:all
 
       - name: Next.js Production Build
         run: pnpm run build

@@ -35,6 +35,19 @@ export * from './prompts/personas';
 
 import { AKASHA_PERSONA } from './prompts/personas';
 
+/** Set by /api/ai when it flushes a leading space to open the stream early. */
+export const STREAM_LEAD_HEADER = "X-Mystic-Stream-Lead";
+
+/**
+ * Removes the single leading space the server declares it sent (and nothing else),
+ * so model output is never altered. Only the first character of the stream is considered.
+ */
+export function consumeStreamLead(chunk: string, state: { pending: boolean }): string {
+  if (!state.pending || chunk.length === 0) return chunk;
+  state.pending = false;
+  return chunk.startsWith(" ") ? chunk.slice(1) : chunk;
+}
+
 /**
  * Unified streaming content generation using the secure /api/ai route.
  * Intelligently handles both (prompt, systemInstruction, signal, config) and (prompt, systemInstruction, config, signal).
@@ -79,11 +92,12 @@ export async function* generateContentStream(
   if (!reader) throw new Error('No reader available');
   
   const decoder = new TextDecoder();
+  const leadState = { pending: response.headers.get(STREAM_LEAD_HEADER) === "space" };
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
-    const chunk = decoder.decode(value, { stream: true });
+    const chunk = consumeStreamLead(decoder.decode(value, { stream: true }), leadState);
     if (chunk) yield chunk;
   }
 }
