@@ -7,6 +7,7 @@ import { testNihaixiaDifferentialSuite } from "../tests/nihaixia/differential.sp
 import { testBaziSuite } from "../tests/bazi/bazi.spec";
 import { testConflictSuite } from "../tests/reasoning/conflict.spec";
 import { testAiRouteSuite } from "../tests/api/ai-route.spec";
+import { testGarbledTextSuite } from "../tests/text/garbled.spec";
 
 async function main() {
   console.log("================================================================================");
@@ -59,6 +60,11 @@ async function main() {
   const r6 = await testAiRouteSuite();
   totalPassed += r6.passed;
   totalFailed += r6.failed;
+  console.log();
+
+  const r7 = testGarbledTextSuite();
+  totalPassed += r7.passed;
+  totalFailed += r7.failed;
   console.log();
 
   console.log("================================================================================");

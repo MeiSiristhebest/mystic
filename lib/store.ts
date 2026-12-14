@@ -1,3 +1,4 @@
+import { isGarbledText } from "@/lib/text-sanitize";
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { zustandStorage } from '@/lib/storage';
@@ -119,12 +120,7 @@ export const useAppStore = create<AppState>()(
       
       updateProfile: (newProfile) => set((state) => {
         // Sanitize to prevent garbled text (basic protection)
-        const sanitize = (val: any) => {
-          if (typeof val === 'string' && /[\u0080-\u00ff]/.test(val) && !/[\u4e00-\u9fa5]/.test(val)) {
-            return '';
-          }
-          return val;
-        };
+        const sanitize = (val: any) => (typeof val === 'string' && isGarbledText(val) ? '' : val);
 
         const sanitized = { ...newProfile };
         if (sanitized.name) sanitized.name = sanitize(sanitized.name);

@@ -568,7 +568,7 @@ export async function POST(req: NextRequest) {
         },
       });
     } catch (sdkError: any) {
-      console.warn(`[Vercel AI SDK Error] Attempting Agnes fallback...`, sdkError);
+      console.warn(`[Vercel AI SDK Error] Falling back to Agnes (provider ${provider})`, sdkError);
       if (process.env.AGNES_API_KEY) {
         const messages: Array<{ role: string; content: string }> = Array.isArray(prompt)
           ? prompt.map((m: any) => {
@@ -583,7 +583,12 @@ export async function POST(req: NextRequest) {
               return { role, content: typeof m === "object" ? JSON.stringify(m) : String(m) };
             })
           : [{ role: "user", content: String(prompt) }];
-        return await callAgnesStream(messages, systemInstruction, userConfig, req.signal, cacheKey);
+        const fallback = await callAgnesStream(messages, systemInstruction, userConfig, req.signal, cacheKey);
+        // Make the switch visible: the body is Agnes output, not the requested provider.
+        const headers = new Headers(fallback.headers);
+        headers.set("X-AI-Provider", "agnes");
+        headers.set("X-AI-Fallback-From", String(provider));
+        return new Response(fallback.body, { status: fallback.status, headers });
       }
       throw sdkError;
     }
