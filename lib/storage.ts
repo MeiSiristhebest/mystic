@@ -57,14 +57,26 @@ function sizeOf(value: any): number {
     if (v instanceof ArrayBuffer || ArrayBuffer.isView(v)) { total += v.byteLength; return; }
     if (typeof Blob !== "undefined" && v instanceof Blob) { total += v.size; return; }
     if (depth > 20) { total = limit + 1; return; } // too deep to measure safely: treat as too large
+    // Every element and key costs at least one unit, so empty or sparse containers
+    // still count toward the limit.
     if (v instanceof Map) {
+      total += v.size;
       for (const [k, val] of v) { walk(k, depth + 1); walk(val, depth + 1); }
       return;
     }
-    if (v instanceof Set) { for (const x of v) walk(x, depth + 1); return; }
-    if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
+    if (v instanceof Set) {
+      total += v.size;
+      for (const x of v) walk(x, depth + 1);
+      return;
+    }
+    if (Array.isArray(v)) {
+      if (v.length > limit) { total = limit + 1; return; } // sparse or huge: do not iterate
+      total += v.length;
+      for (let i = 0; i < v.length; i++) walk(v[i], depth + 1);
+      return;
+    }
     for (const key of Object.keys(v)) {
-      total += key.length;
+      total += key.length + 1;
       walk(v[key], depth + 1);
     }
   };
