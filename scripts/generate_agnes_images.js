@@ -2,8 +2,12 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
-const API_KEY = "sk-DvyR8CmZjwNWjguDONHbx9sWRCNsoHG2Kuao0toJfLNxVQTf";
-const API_URL = "https://apihub.agnes-ai.com/v1/images/generations";
+const API_KEY = process.env.AGNES_API_KEY;
+if (!API_KEY) {
+  console.error("AGNES_API_KEY is not set. Export it before running this script.");
+  process.exit(1);
+}
+const API_URL = process.env.AGNES_API_URL || "https://apihub.agnes-ai.com/v1/images/generations";
 
 // Highly specific, cinematic, concrete subjects with strong focal points
 const tasks = [

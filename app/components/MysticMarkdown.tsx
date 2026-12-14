@@ -198,8 +198,12 @@ const MemoHr = React.memo(() => (
 ));
 MemoHr.displayName = "MemoHr";
 
+// Only allow web/mail links from AI-generated markdown; drop javascript:, data:, etc.
+const SAFE_HREF = /^(https?:|mailto:)/i;
+const safeHref = (href?: string) => (href && SAFE_HREF.test(href.trim()) ? href : undefined);
+
 const MemoA = React.memo(({ href, children }: { href?: string, children?: React.ReactNode }) => (
-  <a href={href} className="text-amber-400 underline decoration-amber-500/30 underline-offset-4 hover:decoration-amber-400 transition-colors" target="_blank" rel="noopener noreferrer">
+  <a href={safeHref(href)} className="text-amber-400 underline decoration-amber-500/30 underline-offset-4 hover:decoration-amber-400 transition-colors" target="_blank" rel="noopener noreferrer">
     {children}
   </a>
 ));

@@ -1,6 +1,10 @@
 import { adminDb } from "@/lib/firebase-admin";
 import { GoogleGenAI } from "@google/genai";
 
+// Hosts we accept generated images from, and the max image size we will buffer.
+const ALLOWED_IMAGE_HOSTS = new Set<string>(["apihub.agnes-ai.com", "agnes-ai.com", "storage.googleapis.com"]);
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
 export class OracleService {
   /**
    * Fetch cached daily oracle from Cloud Firestore.
@@ -109,11 +113,28 @@ export class OracleService {
         }
 
         // Fetch image as Base64 for persistent rendering
-        const imgFetch = await fetch(imageUrl);
+        // Only fetch from the image host we trust, with a timeout and size cap.
+        let parsedImageUrl: URL;
+        try {
+          parsedImageUrl = new URL(imageUrl);
+        } catch {
+          throw new Error("Generated image URL is invalid");
+        }
+        if (parsedImageUrl.protocol !== "https:" || !ALLOWED_IMAGE_HOSTS.has(parsedImageUrl.hostname)) {
+          throw new Error("Generated image host is not allowed");
+        }
+        const imgFetch = await fetch(parsedImageUrl.toString(), { signal: AbortSignal.timeout(20000), redirect: "error" });
         if (!imgFetch.ok) {
           throw new Error("Failed to fetch generated image from URL");
         }
+        const declaredLength = Number(imgFetch.headers.get("content-length") || 0);
+        if (declaredLength > MAX_IMAGE_BYTES) {
+          throw new Error("Generated image exceeds size limit");
+        }
         const arrayBuffer = await imgFetch.arrayBuffer();
+        if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
+          throw new Error("Generated image exceeds size limit");
+        }
         const buffer = Buffer.from(arrayBuffer);
         const contentType = imgFetch.headers.get("content-type") || "image/png";
         base64Data = `data:${contentType};base64,${buffer.toString("base64")}`;
