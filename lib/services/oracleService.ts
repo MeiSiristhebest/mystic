@@ -1,8 +1,17 @@
 import { adminDb } from "@/lib/firebase-admin";
 import { GoogleGenAI } from "@google/genai";
 
-// Hosts we accept generated images from, and the max image size we will buffer.
+// Hosts we accept generated images from. The host of a custom AGNES_API_URL is
+// also trusted, so self-hosted or regional Agnes deployments keep working.
 const ALLOWED_IMAGE_HOSTS = new Set<string>(["apihub.agnes-ai.com", "agnes-ai.com", "storage.googleapis.com"]);
+if (process.env.AGNES_API_URL) {
+  try {
+    ALLOWED_IMAGE_HOSTS.add(new URL(process.env.AGNES_API_URL).hostname);
+  } catch {
+    // Invalid AGNES_API_URL is reported by the API call itself; keep the default allowlist.
+  }
+}
+// Maximum image size we will buffer.
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
 export class OracleService {
