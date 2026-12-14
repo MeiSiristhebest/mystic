@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { checkRateLimit, getClientIp, UNIDENTIFIED_CLIENT_KEY } from "@/lib/rate-limit";
 import { signSessionToken } from "@/lib/session-token";
-import { verifyTurnstileToken } from "@/lib/turnstile";
+import { isHumanCheckDisabled, verifyTurnstileToken } from "@/lib/turnstile";
 
 export const runtime = "edge";
 
@@ -14,6 +14,7 @@ const SESSION_RATE_KEY_PREFIX = "session:";
  * return 204 so local development keeps working.
  */
 export async function POST(req: NextRequest) {
+  if (isHumanCheckDisabled()) return new Response(null, { status: 204 });
   const sessionSecret = process.env.TURNSTILE_SESSION_SECRET;
   if (!sessionSecret) {
     if (process.env.NODE_ENV === "production") {

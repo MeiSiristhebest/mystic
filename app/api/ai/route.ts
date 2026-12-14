@@ -7,6 +7,7 @@ import { AKASHA_PERSONA, DEFAULT_PROVIDER, DEFAULT_MODEL, AIProvider } from "@/l
 import { getCachedResponse, setCachedResponse, generateCacheKey } from "@/lib/ai-cache";
 import { checkRateLimit, getClientIp, UNIDENTIFIED_CLIENT_KEY } from "@/lib/rate-limit";
 import { SESSION_HEADER, verifySessionToken } from "@/lib/session-token";
+import { isHumanCheckDisabled } from "@/lib/turnstile";
 
 export const runtime = 'edge';
 export const maxDuration = 300;
@@ -439,14 +440,16 @@ export async function POST(req: NextRequest) {
 
     // Human verification: a signed session issued by /api/session after Turnstile.
     // Fail closed in production when the session secret is missing.
-    const sessionSecret = process.env.TURNSTILE_SESSION_SECRET;
-    if (sessionSecret) {
-      const valid = await verifySessionToken(sessionSecret, req.headers.get(SESSION_HEADER));
-      if (!valid) {
-        return new Response("Human verification required", { status: 401 });
+    if (!isHumanCheckDisabled()) {
+      const sessionSecret = process.env.TURNSTILE_SESSION_SECRET;
+      if (sessionSecret) {
+        const valid = await verifySessionToken(sessionSecret, req.headers.get(SESSION_HEADER));
+        if (!valid) {
+          return new Response("Human verification required", { status: 401 });
+        }
+      } else if (process.env.NODE_ENV === "production") {
+        return new Response("Human verification is not configured", { status: 503 });
       }
-    } else if (process.env.NODE_ENV === "production") {
-      return new Response("Human verification is not configured", { status: 503 });
     }
 
     // Requests without a proxy-supplied IP share one bounded fallback bucket,

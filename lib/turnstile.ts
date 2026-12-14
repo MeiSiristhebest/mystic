@@ -5,6 +5,18 @@
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const VERIFY_TIMEOUT_MS = 5000;
 
+/**
+ * Preview-only switch: TURNSTILE_DISABLED=1 turns the human check off.
+ * On Vercel it only takes effect outside production (VERCEL_ENV !== "production");
+ * elsewhere it only takes effect when NODE_ENV is not "production". It is ignored
+ * in production, so setting it by mistake on the production deployment does nothing.
+ */
+export function isHumanCheckDisabled(): boolean {
+  if (process.env.TURNSTILE_DISABLED !== "1") return false;
+  const vercelEnv = process.env.VERCEL_ENV;
+  return vercelEnv ? vercelEnv !== "production" : process.env.NODE_ENV !== "production";
+}
+
 export type TurnstileResult = { ok: true } | { ok: false; reason: string };
 
 export async function verifyTurnstileToken(token: string, remoteIp: string | null): Promise<TurnstileResult> {

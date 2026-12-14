@@ -118,6 +118,24 @@ export async function testAiRouteSuite(): Promise<{ passed: number; failed: numb
   const withGoodSession = makeRequest({ prompt: "hi", config: { provider: "google", model: "m" } }, { headers: { [SESSION_HEADER]: goodSession } });
   await expectStatus("/api/ai with valid session passes the gate (missing key -> 500)", withGoodSession, 500);
 
+  // ---- Preview display switch (TURNSTILE_DISABLED) ----
+  const { isHumanCheckDisabled } = await import("../../lib/turnstile");
+  const saved = { d: process.env.TURNSTILE_DISABLED, v: process.env.VERCEL_ENV, n: process.env.NODE_ENV };
+  process.env.TURNSTILE_DISABLED = "1";
+  process.env.TURNSTILE_SESSION_SECRET = SECRET;
+  process.env.VERCEL_ENV = "preview";
+  check("switch is honoured on a Vercel preview", isHumanCheckDisabled() === true);
+  await expectStatus("/api/ai passes without a session on preview", makeRequest({ prompt: "hi", config: { provider: "google", model: "m" } }), 500);
+  process.env.VERCEL_ENV = "production";
+  check("switch is ignored on Vercel production", isHumanCheckDisabled() === false);
+  await expectStatus("/api/ai still requires a session on production", makeRequest({ prompt: "hi", config: { provider: "google", model: "m" } }), 401);
+  delete process.env.VERCEL_ENV;
+  (process.env as any).NODE_ENV = "production";
+  check("switch is ignored outside Vercel when NODE_ENV=production", isHumanCheckDisabled() === false);
+  for (const [k, v] of Object.entries({ TURNSTILE_DISABLED: saved.d, VERCEL_ENV: saved.v, NODE_ENV: saved.n })) {
+    if (v === undefined) delete (process.env as any)[k]; else (process.env as any)[k] = v;
+  }
+
   delete process.env.TURNSTILE_SESSION_SECRET;
 
   console.log(`  ${passed} passed, ${failed} failed\n`);
