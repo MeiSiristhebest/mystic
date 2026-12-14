@@ -4,6 +4,8 @@
  * Zero hardcoded models: 100% data-driven and environment/request-configurable.
  */
 
+import { authorizedFetch } from "@/lib/ai-session";
+
 export const DEFAULT_PROVIDER = process.env.DEFAULT_AI_PROVIDER || "gemini";
 export const DEFAULT_MODEL = process.env.DEFAULT_AI_MODEL || process.env.AI_MODEL || "";
 
@@ -64,7 +66,7 @@ export async function* generateContentStream(
     }
   }
 
-  const response = await fetch('/api/ai', {
+  const response = await authorizedFetch('/api/ai', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ 

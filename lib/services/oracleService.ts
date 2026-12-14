@@ -1,6 +1,19 @@
 import { adminDb } from "@/lib/firebase-admin";
 import { GoogleGenAI } from "@google/genai";
 
+// Hosts we accept generated images from. The host of a custom AGNES_API_URL is
+// also trusted, so self-hosted or regional Agnes deployments keep working.
+const ALLOWED_IMAGE_HOSTS = new Set<string>(["apihub.agnes-ai.com", "agnes-ai.com", "storage.googleapis.com"]);
+if (process.env.AGNES_API_URL) {
+  try {
+    ALLOWED_IMAGE_HOSTS.add(new URL(process.env.AGNES_API_URL).hostname);
+  } catch {
+    // Invalid AGNES_API_URL is reported by the API call itself; keep the default allowlist.
+  }
+}
+// Maximum image size we will buffer.
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
 export class OracleService {
   /**
    * Fetch cached daily oracle from Cloud Firestore.
@@ -109,13 +122,45 @@ export class OracleService {
         }
 
         // Fetch image as Base64 for persistent rendering
-        const imgFetch = await fetch(imageUrl);
+        // Only fetch from the image host we trust, with a timeout and size cap.
+        let parsedImageUrl: URL;
+        try {
+          parsedImageUrl = new URL(imageUrl);
+        } catch {
+          throw new Error("Generated image URL is invalid");
+        }
+        if (parsedImageUrl.protocol !== "https:" || !ALLOWED_IMAGE_HOSTS.has(parsedImageUrl.hostname)) {
+          throw new Error("Generated image host is not allowed");
+        }
+        const imgFetch = await fetch(parsedImageUrl.toString(), { signal: AbortSignal.timeout(20000), redirect: "error" });
         if (!imgFetch.ok) {
           throw new Error("Failed to fetch generated image from URL");
         }
-        const arrayBuffer = await imgFetch.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
-        const contentType = imgFetch.headers.get("content-type") || "image/png";
+        const declaredLength = Number(imgFetch.headers.get("content-length") || 0);
+        if (declaredLength > MAX_IMAGE_BYTES) {
+          throw new Error("Generated image exceeds size limit");
+        }
+        // Read incrementally so an oversized body (missing/incorrect Content-Length)
+        // is aborted once it crosses the cap, instead of being fully buffered first.
+        if (!imgFetch.body) throw new Error("Generated image response has no body");
+        const reader = imgFetch.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let received = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          received += value.byteLength;
+          if (received > MAX_IMAGE_BYTES) {
+            await reader.cancel();
+            throw new Error("Generated image exceeds size limit");
+          }
+          chunks.push(value);
+        }
+        const buffer = Buffer.concat(chunks.map((c) => Buffer.from(c)));
+        const contentType = imgFetch.headers.get("content-type") || "";
+        if (!contentType.toLowerCase().startsWith("image/")) {
+          throw new Error("Generated image response is not an image");
+        }
         base64Data = `data:${contentType};base64,${buffer.toString("base64")}`;
       } else {
         const apiKey = process.env.GEMINI_API_KEY;

@@ -59,6 +59,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Written and read only by the server (Firebase Admin SDK, see lib/services/oracleService.ts).
+    match /daily-oracle/{docId} {
+      allow read, write: if false;
+    }
+
     // Default deny for everything else
     match /{path=**} {
       allow read, write: if false;

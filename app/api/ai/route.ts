@@ -5,9 +5,153 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { AKASHA_PERSONA, DEFAULT_PROVIDER, DEFAULT_MODEL, AIProvider } from "@/lib/ai";
 import { getCachedResponse, setCachedResponse, generateCacheKey } from "@/lib/ai-cache";
+import { checkRateLimit, getClientIp, UNIDENTIFIED_CLIENT_KEY } from "@/lib/rate-limit";
+import { SESSION_HEADER, verifySessionToken } from "@/lib/session-token";
+import { isHumanCheckDisabled } from "@/lib/turnstile";
+import { readBodyWithLimit } from "@/lib/body-limit";
 
 export const runtime = 'edge';
 export const maxDuration = 300;
+
+// --- Request hardening ---
+// Caps keep a single request from exhausting provider quota / edge memory.
+// The face/palm flow sends a base64 image (<=4MB) inside `prompt`, so the
+// raw body budget is generous but bounded.
+const MAX_BODY_BYTES = 7_000_000;
+const MAX_SYSTEM_INSTRUCTION_CHARS = 50_000;
+const MAX_PROMPT_SERIALIZED_CHARS = 6_000_000;
+const MAX_MODEL_ID_CHARS = 100;
+const MAX_PROVIDER_ID_CHARS = 50;
+const MAX_PROMPT_MESSAGES = 200;
+const MAX_OUTPUT_TOKENS = 8192;
+
+class RequestError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// Client-supplied base URLs are only used when their origin is explicitly
+// allowlisted by the operator, e.g. CUSTOM_BASE_URL_ALLOWLIST="https://openrouter.ai,http://localhost:11434".
+// This prevents the route from being turned into an SSRF proxy to arbitrary/internal hosts.
+function getCustomBaseUrlAllowlist(): Set<string> {
+  const raw = process.env.CUSTOM_BASE_URL_ALLOWLIST || "";
+  const origins = raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => {
+      try {
+        return new URL(entry).origin;
+      } catch {
+        return null;
+      }
+    })
+    .filter((o): o is string => Boolean(o));
+  return new Set(origins);
+}
+
+/**
+ * Resolve provider credentials without ever leaking server keys to a
+ * client-supplied base URL.
+ * - customBaseUrl: must be on the operator allowlist and must come with the caller's own key (BYOK).
+ * - customApiKey alone: uses the caller's key against the server-configured endpoint.
+ * - neither: uses the server key and endpoint.
+ */
+function resolveCredentials(
+  userConfig: any,
+  envKey: string | undefined,
+  envBaseUrl: string | undefined,
+  providerLabel: string
+): { key: string; baseURL?: string } {
+  const customBaseUrl = userConfig.customBaseUrl as string | undefined;
+  const customApiKey = userConfig.customApiKey as string | undefined;
+
+  if (customBaseUrl) {
+    let origin: string;
+    try {
+      origin = new URL(customBaseUrl).origin;
+    } catch {
+      throw new RequestError(`Invalid customBaseUrl for ${providerLabel}`, 400);
+    }
+    const parsed = new URL(customBaseUrl);
+    const isLoopback = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLoopback)) {
+      throw new RequestError(`customBaseUrl for ${providerLabel} must use https (http only for localhost)`, 400);
+    }
+    if (!getCustomBaseUrlAllowlist().has(origin)) {
+      throw new RequestError(`customBaseUrl for ${providerLabel} is not on the server allowlist`, 400);
+    }
+    if (!customApiKey) {
+      throw new RequestError(`customBaseUrl for ${providerLabel} requires customApiKey (BYOK)`, 400);
+    }
+    return { key: customApiKey, baseURL: customBaseUrl };
+  }
+  if (customApiKey) {
+    return { key: customApiKey, baseURL: envBaseUrl };
+  }
+  if (!envKey) throw new RequestError(`${providerLabel} API key is not configured`, 500);
+  return { key: envKey, baseURL: envBaseUrl };
+}
+
+function validateRequestInput(body: any): string | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return "Request body must be a JSON object";
+  }
+  const { prompt, systemInstruction, config: userConfig = {} } = body;
+  if (prompt === undefined || prompt === null || prompt === "") {
+    return "prompt is required";
+  }
+  if (typeof userConfig !== "object" || userConfig === null || Array.isArray(userConfig)) {
+    return "config must be an object";
+  }
+  if (Array.isArray(prompt)) {
+    if (prompt.length > MAX_PROMPT_MESSAGES) return "prompt has too many messages";
+    for (const entry of prompt) {
+      const ok = typeof entry === "string" || (typeof entry === "object" && entry !== null && !Array.isArray(entry));
+      if (!ok) return "prompt entries must be strings or message objects";
+    }
+  } else if (typeof prompt !== "string") {
+    return "prompt must be a string or an array of messages";
+  }
+  const providerValues = [body.provider, userConfig.provider];
+  for (const value of providerValues) {
+    if (value !== undefined && (typeof value !== "string" || value.length === 0 || value.length > MAX_PROVIDER_ID_CHARS)) {
+      return "provider must be a short non-empty string";
+    }
+  }
+  const serialized = typeof prompt === "string" ? prompt : JSON.stringify(prompt);
+  if (serialized.length > MAX_PROMPT_SERIALIZED_CHARS) {
+    return "prompt exceeds maximum allowed size";
+  }
+  if (systemInstruction !== undefined) {
+    if (typeof systemInstruction !== "string") {
+      return "systemInstruction must be a string";
+    }
+    if (systemInstruction.length > MAX_SYSTEM_INSTRUCTION_CHARS) {
+      return "systemInstruction exceeds maximum allowed size";
+    }
+  }
+  const model = userConfig.model;
+  if (model !== undefined && (typeof model !== "string" || model.length === 0 || model.length > MAX_MODEL_ID_CHARS)) {
+    return "model must be a non-empty string within the allowed length";
+  }
+  if (
+    userConfig.maxOutputTokens !== undefined &&
+    (!Number.isFinite(userConfig.maxOutputTokens) || userConfig.maxOutputTokens < 1 || userConfig.maxOutputTokens > MAX_OUTPUT_TOKENS)
+  ) {
+    return `maxOutputTokens must be between 1 and ${MAX_OUTPUT_TOKENS}`;
+  }
+  if (
+    userConfig.temperature !== undefined &&
+    (!Number.isFinite(userConfig.temperature) || userConfig.temperature < 0 || userConfig.temperature > 2)
+  ) {
+    return "temperature must be between 0 and 2";
+  }
+  return null;
+}
 
 /**
  * Standard Provider Registry
@@ -22,59 +166,42 @@ function getLanguageModel(providerName?: string, userConfig: any = {}) {
     throw new Error("No AI model ID provided. Please specify a model in request config or set DEFAULT_AI_MODEL.");
   }
 
-  const apiKey = userConfig.customApiKey;
-  const baseURL = userConfig.customBaseUrl;
-
   switch (provider) {
     case "google":
     case "gemini": {
-      const key = apiKey || process.env.GEMINI_API_KEY;
-      if (!key) throw new Error("GEMINI_API_KEY is not configured");
-      const google = createGoogleGenerativeAI({
-        apiKey: key,
-        baseURL: baseURL || process.env.GEMINI_BASE_URL,
-      });
+      const { key, baseURL } = resolveCredentials(userConfig, process.env.GEMINI_API_KEY, process.env.GEMINI_BASE_URL, "GEMINI");
+      const google = createGoogleGenerativeAI({ apiKey: key, baseURL });
       return { model: google(modelId), modelId, provider: "google" };
     }
 
     case "anthropic":
     case "claude": {
-      const key = apiKey || process.env.ANTHROPIC_API_KEY;
-      if (!key) throw new Error("ANTHROPIC_API_KEY is not configured");
-      const anthropic = createAnthropic({
-        apiKey: key,
-        baseURL: baseURL || process.env.ANTHROPIC_BASE_URL,
-      });
+      const { key, baseURL } = resolveCredentials(userConfig, process.env.ANTHROPIC_API_KEY, process.env.ANTHROPIC_BASE_URL, "ANTHROPIC");
+      const anthropic = createAnthropic({ apiKey: key, baseURL });
       return { model: anthropic(modelId), modelId, provider: "anthropic" };
     }
 
     case "deepseek": {
-      const key = apiKey || process.env.DEEPSEEK_API_KEY;
-      if (!key) throw new Error("DEEPSEEK_API_KEY is not configured");
-      const deepseek = createOpenAI({
-        apiKey: key,
-        baseURL: baseURL || process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com/v1",
-      });
+      const { key, baseURL } = resolveCredentials(userConfig, process.env.DEEPSEEK_API_KEY, process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com/v1", "DEEPSEEK");
+      const deepseek = createOpenAI({ apiKey: key, baseURL });
       return { model: deepseek(modelId), modelId, provider: "deepseek" };
     }
 
     case "openai": {
-      const key = apiKey || process.env.OPENAI_API_KEY;
-      if (!key) throw new Error("OPENAI_API_KEY is not configured");
-      const openai = createOpenAI({
-        apiKey: key,
-        baseURL: baseURL || process.env.OPENAI_BASE_URL,
-      });
+      const { key, baseURL } = resolveCredentials(userConfig, process.env.OPENAI_API_KEY, process.env.OPENAI_BASE_URL, "OPENAI");
+      const openai = createOpenAI({ apiKey: key, baseURL });
       return { model: openai(modelId), modelId, provider: "openai" };
     }
 
     default: {
       // Universal OpenAI-compatible driver (Ollama, vLLM, OpenRouter, Grok, Qwen, SiliconFlow, Local, BYOK)
-      const key = apiKey || process.env.CUSTOM_AI_API_KEY || process.env.OPENAI_API_KEY || "default";
-      const custom = createOpenAI({
-        apiKey: key,
-        baseURL: baseURL || process.env.CUSTOM_AI_BASE_URL || "http://localhost:11434/v1",
-      });
+      const { key, baseURL } = resolveCredentials(
+        userConfig,
+        process.env.CUSTOM_AI_API_KEY || process.env.OPENAI_API_KEY || "default",
+        process.env.CUSTOM_AI_BASE_URL || "http://localhost:11434/v1",
+        "CUSTOM"
+      );
+      const custom = createOpenAI({ apiKey: key, baseURL });
       return { model: custom(modelId), modelId, provider: provider || "custom" };
     }
   }
@@ -89,9 +216,14 @@ async function callAgnesStream(
   signal?: AbortSignal,
   cacheKey?: string
 ): Promise<Response> {
-  const apiKey = userConfig.customApiKey || process.env.AGNES_API_KEY;
-  if (!apiKey) {
-    return new Response("AGNES_API_KEY is not configured", { status: 500 });
+  let apiKey: string;
+  let agnesBaseUrl: string;
+  try {
+    const creds = resolveCredentials(userConfig, process.env.AGNES_API_KEY, process.env.AGNES_API_URL || "https://apihub.agnes-ai.com/v1", "AGNES");
+    apiKey = creds.key;
+    agnesBaseUrl = creds.baseURL || "https://apihub.agnes-ai.com/v1";
+  } catch (e: any) {
+    return new Response(e?.message || "AGNES credentials are not configured", { status: e?.status || 500 });
   }
 
   const fullMessages: any[] = [];
@@ -111,7 +243,7 @@ async function callAgnesStream(
     agnesConfig.response_format = { type: "json_object" };
   }
 
-  const agnesApiUrl = (userConfig.customBaseUrl || process.env.AGNES_API_URL || "https://apihub.agnes-ai.com/v1").replace(/\/$/, "");
+  const agnesApiUrl = agnesBaseUrl.replace(/\/$/, "");
   
   const abortController = new AbortController();
   const timeoutId = setTimeout(() => {
@@ -270,15 +402,53 @@ export async function POST(req: NextRequest) {
       } catch (e) {
         // Parse error
       }
-    } else {
-      isSameOrigin = true;
     }
+    // Fail closed: requests without any same-origin signal (e.g. curl) are
+    // rejected. This route is only ever called from the browser app itself.
 
     if (!isSameOrigin) {
       return new Response("Unauthorized: Cross-origin requests are forbidden.", { status: 403 });
     }
 
-    const body = await req.json();
+    // Human verification: a signed session issued by /api/session after Turnstile.
+    // Fail closed in production when the session secret is missing.
+    if (!isHumanCheckDisabled()) {
+      const sessionSecret = process.env.TURNSTILE_SESSION_SECRET;
+      if (sessionSecret) {
+        const valid = await verifySessionToken(sessionSecret, req.headers.get(SESSION_HEADER));
+        if (!valid) {
+          return new Response("Human verification required", { status: 401 });
+        }
+      } else if (process.env.NODE_ENV === "production") {
+        return new Response("Human verification is not configured", { status: 503 });
+      }
+    }
+
+    // Requests without a proxy-supplied IP share one bounded fallback bucket,
+    // so they cannot bypass the limit. Production traffic always carries a proxy IP.
+    const clientIp = getClientIp(req.headers) ?? UNIDENTIFIED_CLIENT_KEY;
+    if (!checkRateLimit(clientIp)) {
+      return new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "60" } });
+    }
+
+    const declaredLength = Number(req.headers.get("content-length") || 0);
+    if (declaredLength > MAX_BODY_BYTES) {
+      return new Response("Payload too large", { status: 413 });
+    }
+    const rawBody = await readBodyWithLimit(req, MAX_BODY_BYTES);
+    if (rawBody === null) {
+      return new Response("Payload too large", { status: 413 });
+    }
+    let body: any;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return new Response("Request body must be valid JSON", { status: 400 });
+    }
+    const validationError = validateRequestInput(body);
+    if (validationError) {
+      return new Response(validationError, { status: 400 });
+    }
     const {
       prompt,
       systemInstruction = AKASHA_PERSONA,
@@ -288,8 +458,20 @@ export async function POST(req: NextRequest) {
     const requestedProvider = body.provider || userConfig.provider;
 
     // Check Cache
-    const cacheKey = generateCacheKey(prompt, userConfig.model || DEFAULT_MODEL || "default", systemInstruction);
-    const cached = getCachedResponse(cacheKey);
+    // Include provider and generation settings so a cached answer is never served for different parameters.
+    const cacheModelKey = [
+      requestedProvider || DEFAULT_PROVIDER || "default",
+      userConfig.model || DEFAULT_MODEL || "default",
+      userConfig.temperature ?? "default-temp",
+      userConfig.maxOutputTokens ?? "default-max",
+      userConfig.response_format ?? "",
+    ].join("|");
+    // Requests with their own credentials or endpoint bypass the cache entirely:
+    // the cache key cannot distinguish them, so a hit could leak another caller's answer.
+    const cacheKey = userConfig.customApiKey || userConfig.customBaseUrl
+      ? undefined
+      : await generateCacheKey(prompt, cacheModelKey, systemInstruction);
+    const cached = cacheKey ? getCachedResponse(cacheKey) : undefined;
     if (cached) {
       return new Response(cached, {
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
@@ -316,8 +498,9 @@ export async function POST(req: NextRequest) {
     }
 
     // B. Route to Vercel AI SDK (Standard Provider Registry)
+    // Resolved outside the fallback try-block: config/credential errors must not trigger an Agnes fallback.
+    const { model: modelInstance, modelId, provider } = getLanguageModel(requestedProvider, userConfig);
     try {
-      const { model: modelInstance, modelId, provider } = getLanguageModel(requestedProvider, userConfig);
 
       // Normalize messages for Vercel AI SDK
       const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [];
@@ -348,6 +531,7 @@ export async function POST(req: NextRequest) {
         model: modelInstance,
         messages,
         temperature: userConfig.temperature !== undefined ? userConfig.temperature : 0.7,
+        maxOutputTokens: userConfig.maxOutputTokens,
         abortSignal: req.signal,
       });
 

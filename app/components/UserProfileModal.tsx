@@ -31,6 +31,8 @@ export default function UserProfileModal({
 
   useEffect(() => {
     if (isOpen && isLoaded) {
+      // Reset the draft form from the stored profile each time the modal opens.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData(profile);
     }
   }, [isOpen, isLoaded, profile]);

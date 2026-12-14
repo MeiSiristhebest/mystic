@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useMemo, useCallback } from "react";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useAIChat } from "@/hooks/useAIChat";
 import { usePosterGenerator } from "@/hooks/usePosterGenerator";
@@ -25,7 +25,7 @@ export function useRenjiPresenter() {
     vitality: 70,
   });
 
-  const [evaluationResult, setEvaluationResult] = useState<any>(null);
+  // Derived values: computed during render instead of being synced via effects.
 
   // 症状推演
   const [symptoms, setSymptoms] = useState("");
@@ -39,7 +39,7 @@ export function useRenjiPresenter() {
     }
     return 1995;
   });
-  const [wuyunResult, setWuyunResult] = useState<any>(null);
+
 
   const { messages, sendMessage, isLoading, isStreaming, resetChat } = useAIChat({ 
     type: 'renji',
@@ -50,17 +50,11 @@ export function useRenjiPresenter() {
   const { handleGeneratePoster, isGeneratingPoster } = usePosterGenerator();
   const posterRef = useRef<HTMLDivElement>(null);
 
-  // 初始化与动态响应健康评估
-  useEffect(() => {
-    const res = TCMService.evaluateHealthCheck(answers);
-    setEvaluationResult(res);
-  }, [answers]);
+  // 动态响应健康评估
+  const evaluationResult = useMemo<any>(() => TCMService.evaluateHealthCheck(answers), [answers]);
 
-  // 初始化与响应五运六气
-  useEffect(() => {
-    const res = TCMService.getWuyunLiuqiData(birthYear);
-    setWuyunResult(res);
-  }, [birthYear]);
+  // 五运六气
+  const wuyunResult = useMemo<any>(() => TCMService.getWuyunLiuqiData(birthYear), [birthYear]);
 
   const handleRunDiagnosis = useCallback(async () => {
     if (!symptoms.trim()) return;

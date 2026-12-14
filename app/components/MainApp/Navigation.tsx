@@ -101,6 +101,8 @@ export function SoundToggleBtn({ className = "" }: { className?: string }) {
   const [enabled, setEnabled] = useState(true);
 
   useEffect(() => {
+    // Sync with the module-level sound state (external store), which is only readable on the client.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setEnabled(isSoundEnabled());
     const handler = (e: any) => {
       setEnabled(e.detail.enabled);
