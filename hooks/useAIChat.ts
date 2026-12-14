@@ -123,7 +123,7 @@ export function useAIChat({
       console.error('Chat error:', err);
       throw err;
     }
-  }, [messages, currentEntryId, stream, addEntry, updateEntry, systemInstruction, type]);
+  }, [messages, currentEntryId, stream, addEntry, updateEntry, effectivePersona, type]);
 
   useEffect(() => {
     return () => {

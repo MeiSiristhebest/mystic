@@ -203,6 +203,8 @@ export function TodayView() {
 
   useEffect(() => {
     if (!isLoaded) return;
+    // Load today's oracle once the profile is ready; fetchDailyOracle syncs loading state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchDailyOracle(false);
   }, [isLoaded, todayStr]);
 
