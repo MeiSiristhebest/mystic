@@ -31,7 +31,7 @@ export default class ErrorBoundary extends Component<Props, State> {
         <div className="min-h-screen bg-black text-red-500 p-8 flex flex-col items-center justify-center">
           <h1 className="text-2xl font-bold mb-4">Something went wrong</h1>
           <p className="text-gray-400 max-w-md text-center">
-            An unexpected error occurred. Reloading usually fixes it.
+            An unexpected error occurred. Try reloading the page.
           </p>
           <button
             onClick={() => window.location.reload()}
