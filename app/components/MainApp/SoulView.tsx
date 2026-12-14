@@ -1,4 +1,5 @@
 "use client";
+import { isGarbledText } from "@/lib/text-sanitize";
 
 import { useMemo, useState, useEffect } from "react";
 import { motion } from "motion/react";
@@ -128,7 +129,7 @@ export function SoulView() {
   const mbti = profile.mbti || "未设置";
   let archetype = profile.jungianArchetype?.split('(')[0].trim() || "";
   
-  if (archetype && /[\u0080-\u00ff]/.test(archetype) && !/[\u4e00-\u9fa5]/.test(archetype)) {
+  if (archetype && isGarbledText(archetype)) {
     archetype = "";
   }
   const coreIssues = profile.coreIssues && profile.coreIssues.length > 0 ? profile.coreIssues : ["暂无记录"];

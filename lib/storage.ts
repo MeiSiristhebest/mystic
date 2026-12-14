@@ -33,13 +33,82 @@ async function getDB() {
 }
 
 // In-memory cache layer for instant O(1) cross-view access
-const memoryCache = new Map<string, { value: any; timestamp: number }>();
+const memoryCache = new Map<string, { value: any; timestamp: number; size: number }>();
 const CACHE_TTL = 30 * 60 * 1000; // 30 minutes in memory
+const MAX_MEMORY_ENTRIES = 500;
+// Total budget in characters (base64 images are large), and a per-entry cap.
+const MAX_MEMORY_CHARS = 20_000_000;
+const MAX_ENTRY_CHARS = 5_000_000;
+let memoryChars = 0;
+
+/**
+ * Estimates the in-memory size of a value in characters, without serialising it.
+ * Walks the value and stops as soon as it exceeds MAX_ENTRY_CHARS, so large or
+ * unusual values (Map, Set, typed arrays, Blobs) are measured correctly and cheaply.
+ */
+function sizeOf(value: any): number {
+  let total = 0;
+  const limit = MAX_ENTRY_CHARS;
+  const walk = (v: any, depth: number) => {
+    if (total > limit) return;
+    if (v === null || v === undefined) return;
+    if (typeof v === "string") { total += v.length; return; }
+    if (typeof v !== "object") { total += 8; return; }
+    if (v instanceof ArrayBuffer || ArrayBuffer.isView(v)) { total += v.byteLength; return; }
+    if (typeof Blob !== "undefined" && v instanceof Blob) { total += v.size; return; }
+    if (depth > 20) { total = limit + 1; return; } // too deep to measure safely: treat as too large
+    // Every element and key costs at least one unit, so empty or sparse containers
+    // still count toward the limit.
+    if (v instanceof Map) {
+      total += v.size;
+      for (const [k, val] of v) { walk(k, depth + 1); walk(val, depth + 1); }
+      return;
+    }
+    if (v instanceof Set) {
+      total += v.size;
+      for (const x of v) walk(x, depth + 1);
+      return;
+    }
+    if (Array.isArray(v)) {
+      if (v.length > limit) { total = limit + 1; return; } // sparse or huge: do not iterate
+      total += v.length;
+      for (let i = 0; i < v.length; i++) walk(v[i], depth + 1);
+      return;
+    }
+    for (const key of Object.keys(v)) {
+      total += key.length + 1;
+      walk(v[key], depth + 1);
+    }
+  };
+  walk(value, 0);
+  return total;
+}
+
+function forgetInMemory(fullKey: string) {
+  const existing = memoryCache.get(fullKey);
+  if (existing) {
+    memoryChars -= existing.size;
+    memoryCache.delete(fullKey);
+  }
+}
+
+function rememberInMemory(fullKey: string, value: any) {
+  forgetInMemory(fullKey);
+  const size = sizeOf(value);
+  if (size > MAX_ENTRY_CHARS) return; // too large to keep in memory; read from IndexedDB instead
+  memoryCache.set(fullKey, { value, timestamp: Date.now(), size });
+  memoryChars += size;
+  while (memoryCache.size > MAX_MEMORY_ENTRIES || memoryChars > MAX_MEMORY_CHARS) {
+    const oldest = memoryCache.keys().next().value;
+    if (oldest === undefined) break;
+    forgetInMemory(oldest);
+  }
+}
 
 // Generic Store Operations
 export async function saveToStore(storeName: string, key: string, value: any) {
   const fullKey = `${storeName}::${key}`;
-  memoryCache.set(fullKey, { value, timestamp: Date.now() });
+  rememberInMemory(fullKey, value);
 
   const db = await getDB();
   if (storeName === 'journey-entries') {
@@ -58,7 +127,7 @@ export async function getFromStore(storeName: string, key: string) {
   const db = await getDB();
   const val = await db.get(storeName, key);
   if (val !== undefined && val !== null) {
-    memoryCache.set(fullKey, { value: val, timestamp: Date.now() });
+    rememberInMemory(fullKey, val);
   }
   return val;
 }
@@ -70,7 +139,7 @@ export async function getAllFromStore(storeName: string) {
 
 export async function deleteFromStore(storeName: string, key: string) {
   const fullKey = `${storeName}::${key}`;
-  memoryCache.delete(fullKey);
+  forgetInMemory(fullKey);
 
   const db = await getDB();
   return db.delete(storeName, key);
@@ -79,7 +148,7 @@ export async function deleteFromStore(storeName: string, key: string) {
 export async function clearStore(storeName: string) {
   for (const k of memoryCache.keys()) {
     if (k.startsWith(`${storeName}::`)) {
-      memoryCache.delete(k);
+      forgetInMemory(k);
     }
   }
   const db = await getDB();

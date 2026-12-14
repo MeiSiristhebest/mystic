@@ -1,3 +1,13 @@
+import { isGarbledText } from "@/lib/text-sanitize";
+
+/** Blanks garbled name/archetype/status values; accented but valid text is kept. */
+function sanitizeProfileText<T extends Record<string, any>>(profile: T): T {
+  const out: Record<string, any> = { ...profile };
+  for (const key of ["name", "jungianArchetype", "currentStatus"]) {
+    if (typeof out[key] === "string" && isGarbledText(out[key])) out[key] = "";
+  }
+  return out as T;
+}
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { zustandStorage } from '@/lib/storage';
@@ -119,18 +129,7 @@ export const useAppStore = create<AppState>()(
       
       updateProfile: (newProfile) => set((state) => {
         // Sanitize to prevent garbled text (basic protection)
-        const sanitize = (val: any) => {
-          if (typeof val === 'string' && /[\u0080-\u00ff]/.test(val) && !/[\u4e00-\u9fa5]/.test(val)) {
-            return '';
-          }
-          return val;
-        };
-
-        const sanitized = { ...newProfile };
-        if (sanitized.name) sanitized.name = sanitize(sanitized.name);
-        if (sanitized.jungianArchetype) sanitized.jungianArchetype = sanitize(sanitized.jungianArchetype);
-        if (sanitized.currentStatus) sanitized.currentStatus = sanitize(sanitized.currentStatus);
-
+        const sanitized = sanitizeProfileText(newProfile);
         return { profile: { ...state.profile, ...sanitized } };
       }),
       
@@ -153,6 +152,15 @@ export const useAppStore = create<AppState>()(
       name: 'mystic-app-storage',
       storage: createJSONStorage(() => zustandStorage),
       partialize: (state) => ({ profile: state.profile, activeTab: state.activeTab, hasAcceptedTerms: state.hasAcceptedTerms }),
+      // Rehydrated profiles bypass updateProfile, so sanitise them here as well.
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as { profile?: Record<string, any> };
+        return {
+          ...current,
+          ...(persisted as object),
+          profile: sanitizeProfileText({ ...current.profile, ...(saved.profile ?? {}) }),
+        };
+      },
       onRehydrateStorage: () => (state) => {
         if (state && typeof window !== 'undefined') {
           try {
