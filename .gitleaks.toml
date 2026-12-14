@@ -1,0 +1,19 @@
+# Gitleaks configuration. Extends the default rule set.
+title = "Mystic gitleaks config"
+
+[extend]
+useDefault = true
+
+# One historical finding is allowed: a revoked Agnes key that appeared in two scripts
+# in commit 780f4da. Rewriting shared history is a separate decision, so the exception
+# is narrow: it applies only to that commit AND those two files. Any other finding in
+# that commit, and any finding in any other commit, still fails the scan.
+# The key is not in the current tree (verified with git grep).
+[[allowlists]]
+description = "Revoked Agnes key in historical scripts (commit 780f4da only)"
+condition = "AND"
+commits = ["780f4da5cdcf683178fb93be79076b1846854313"]
+paths = [
+  '''^scripts/generate_agnes_images\.js$''',
+  '''^scripts/generate_final_3\.js$''',
+]

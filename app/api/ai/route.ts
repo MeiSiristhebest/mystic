@@ -364,6 +364,7 @@ async function callAgnesStream(
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
+      "X-Mystic-Stream-Lead": "space",
       "X-AI-Model": agnesConfig.model,
     },
   });
@@ -563,6 +564,7 @@ export async function POST(req: NextRequest) {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
+          "X-Mystic-Stream-Lead": "space",
           "X-AI-Provider": provider,
           "X-AI-Model": modelId,
         },
