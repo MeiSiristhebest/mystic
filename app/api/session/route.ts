@@ -30,7 +30,12 @@ export async function POST(req: NextRequest) {
     return new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "60" } });
   }
 
-  const raw = await readBodyWithLimit(req, MAX_BODY_BYTES);
+  let raw: string | null;
+  try {
+    raw = await readBodyWithLimit(req, MAX_BODY_BYTES);
+  } catch {
+    return new Response("Request body could not be read", { status: 400 });
+  }
   if (raw === null) return new Response("Request body too large", { status: 413 });
   let body: any;
   try {
