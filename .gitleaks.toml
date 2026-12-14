@@ -4,12 +4,16 @@ title = "Mystic gitleaks config"
 [extend]
 useDefault = true
 
-[allowlist]
-description = "Historical findings that cannot be removed without rewriting shared history"
-# The Agnes key that appeared in these commits was revoked by the account owner.
-# Its literal is only present in the diff history, not in the current tree.
-# Remove these entries if history is ever rewritten.
-commits = [
-  "780f4da5cdcf683178fb93be79076b1846854313",
-  "6178986e97bb5e5032f7afd12e67b9506f8e6060",
+# One historical finding is allowed: a revoked Agnes key that appeared in two scripts
+# in commit 780f4da. Rewriting shared history is a separate decision, so the exception
+# is narrow: it applies only to that commit AND those two files. Any other finding in
+# that commit, and any finding in any other commit, still fails the scan.
+# The key is not in the current tree (verified with git grep).
+[[allowlists]]
+description = "Revoked Agnes key in historical scripts (commit 780f4da only)"
+condition = "AND"
+commits = ["780f4da5cdcf683178fb93be79076b1846854313"]
+paths = [
+  '''^scripts/generate_agnes_images\.js$''',
+  '''^scripts/generate_final_3\.js$''',
 ]
