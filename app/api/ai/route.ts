@@ -583,10 +583,12 @@ export async function POST(req: NextRequest) {
               return { role, content: typeof m === "object" ? JSON.stringify(m) : String(m) };
             })
           : [{ role: "user", content: String(prompt) }];
-        const fallback = await callAgnesStream(messages, systemInstruction, userConfig, req.signal, cacheKey);
-        // Make the switch visible: the body is Agnes output, not the requested provider.
+        // Fallback output is not cached under the requested provider's key, so a later
+        // cache hit cannot be mistaken for the requested provider's own answer.
+        const fallback = await callAgnesStream(messages, systemInstruction, userConfig, req.signal, undefined);
+        // Make the switch visible: report the backend that actually answered.
         const headers = new Headers(fallback.headers);
-        headers.set("X-AI-Provider", "agnes");
+        headers.set("X-AI-Provider", userConfig.customBaseUrl ? "custom" : "agnes");
         // Report what the caller asked for, sanitised to printable ASCII so the header cannot throw.
         const requested = String(requestedProvider || DEFAULT_PROVIDER).replace(/[^\x20-\x7e]/g, "").slice(0, 50);
         headers.set("X-AI-Fallback-From", requested);

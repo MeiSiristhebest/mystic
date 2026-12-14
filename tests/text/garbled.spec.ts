@@ -16,6 +16,8 @@ export function testGarbledTextSuite(): { passed: number; failed: number } {
   check("mojibake is detected (JosÃ©)", isGarbledText("JosÃ©"));
   check("replacement character is detected", isGarbledText("Jos\uFFFD"));
   check("mojibake from a leading ä byte is detected", isGarbledText("Ã¤"));
+  check("mojibake of Chinese text is detected (中文 as ä¸­æ–‡)", isGarbledText("\u00e4\u00b8\u00ad\u00e6\u0096\u0087"));
+  check("accented letter followed by a symbol is kept (Renée·)", !isGarbledText("Renée\u00b7"));
   check("mojibake from a leading â byte is detected (Latin-1 decoded curly quote)", isGarbledText("It\u00e2\u0080\u0099s"));
   check("plain ASCII is kept", !isGarbledText("Ada Lovelace"));
 

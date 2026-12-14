@@ -33,17 +33,41 @@ async function getDB() {
 }
 
 // In-memory cache layer for instant O(1) cross-view access
-const memoryCache = new Map<string, { value: any; timestamp: number }>();
+const memoryCache = new Map<string, { value: any; timestamp: number; size: number }>();
 const CACHE_TTL = 30 * 60 * 1000; // 30 minutes in memory
-const MAX_MEMORY_ENTRIES = 500; // oldest entries are evicted first
+const MAX_MEMORY_ENTRIES = 500;
+// Total budget in characters (base64 images are large), and a per-entry cap.
+const MAX_MEMORY_CHARS = 20_000_000;
+const MAX_ENTRY_CHARS = 5_000_000;
+let memoryChars = 0;
+
+function sizeOf(value: any): number {
+  if (typeof value === "string") return value.length;
+  try {
+    return JSON.stringify(value)?.length ?? 0;
+  } catch {
+    return MAX_ENTRY_CHARS + 1; // not measurable: do not keep it in memory
+  }
+}
+
+function forgetInMemory(fullKey: string) {
+  const existing = memoryCache.get(fullKey);
+  if (existing) {
+    memoryChars -= existing.size;
+    memoryCache.delete(fullKey);
+  }
+}
 
 function rememberInMemory(fullKey: string, value: any) {
-  memoryCache.delete(fullKey); // re-insert so the newest write moves to the end
-  memoryCache.set(fullKey, { value, timestamp: Date.now() });
-  while (memoryCache.size > MAX_MEMORY_ENTRIES) {
+  forgetInMemory(fullKey);
+  const size = sizeOf(value);
+  if (size > MAX_ENTRY_CHARS) return; // too large to keep in memory; read from IndexedDB instead
+  memoryCache.set(fullKey, { value, timestamp: Date.now(), size });
+  memoryChars += size;
+  while (memoryCache.size > MAX_MEMORY_ENTRIES || memoryChars > MAX_MEMORY_CHARS) {
     const oldest = memoryCache.keys().next().value;
     if (oldest === undefined) break;
-    memoryCache.delete(oldest);
+    forgetInMemory(oldest);
   }
 }
 
@@ -81,7 +105,7 @@ export async function getAllFromStore(storeName: string) {
 
 export async function deleteFromStore(storeName: string, key: string) {
   const fullKey = `${storeName}::${key}`;
-  memoryCache.delete(fullKey);
+  forgetInMemory(fullKey);
 
   const db = await getDB();
   return db.delete(storeName, key);
@@ -90,7 +114,7 @@ export async function deleteFromStore(storeName: string, key: string) {
 export async function clearStore(storeName: string) {
   for (const k of memoryCache.keys()) {
     if (k.startsWith(`${storeName}::`)) {
-      memoryCache.delete(k);
+      forgetInMemory(k);
     }
   }
   const db = await getDB();
