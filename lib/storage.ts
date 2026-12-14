@@ -41,13 +41,35 @@ const MAX_MEMORY_CHARS = 20_000_000;
 const MAX_ENTRY_CHARS = 5_000_000;
 let memoryChars = 0;
 
+/**
+ * Estimates the in-memory size of a value in characters, without serialising it.
+ * Walks the value and stops as soon as it exceeds MAX_ENTRY_CHARS, so large or
+ * unusual values (Map, Set, typed arrays, Blobs) are measured correctly and cheaply.
+ */
 function sizeOf(value: any): number {
-  if (typeof value === "string") return value.length;
-  try {
-    return JSON.stringify(value)?.length ?? 0;
-  } catch {
-    return MAX_ENTRY_CHARS + 1; // not measurable: do not keep it in memory
-  }
+  let total = 0;
+  const limit = MAX_ENTRY_CHARS;
+  const walk = (v: any, depth: number) => {
+    if (total > limit) return;
+    if (v === null || v === undefined) return;
+    if (typeof v === "string") { total += v.length; return; }
+    if (typeof v !== "object") { total += 8; return; }
+    if (v instanceof ArrayBuffer || ArrayBuffer.isView(v)) { total += v.byteLength; return; }
+    if (typeof Blob !== "undefined" && v instanceof Blob) { total += v.size; return; }
+    if (depth > 20) { total = limit + 1; return; } // too deep to measure safely: treat as too large
+    if (v instanceof Map) {
+      for (const [k, val] of v) { walk(k, depth + 1); walk(val, depth + 1); }
+      return;
+    }
+    if (v instanceof Set) { for (const x of v) walk(x, depth + 1); return; }
+    if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
+    for (const key of Object.keys(v)) {
+      total += key.length;
+      walk(v[key], depth + 1);
+    }
+  };
+  walk(value, 0);
+  return total;
 }
 
 function forgetInMemory(fullKey: string) {
