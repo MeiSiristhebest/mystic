@@ -1,5 +1,5 @@
-import { isGarbledText } from "@/lib/text-sanitize";
 "use client";
+import { isGarbledText } from "@/lib/text-sanitize";
 
 import { useMemo, useState, useEffect } from "react";
 import { motion } from "motion/react";
