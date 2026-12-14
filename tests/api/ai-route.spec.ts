@@ -9,6 +9,16 @@ import { signSessionToken, verifySessionToken, SESSION_HEADER } from "../../lib/
 export async function testAiRouteSuite(): Promise<{ passed: number; failed: number }> {
   console.log("▶ [TEST SUITE] /api/ai hardening & response cache");
 
+  // Isolate from the developer's or CI's environment: no provider keys, no
+  // Turnstile configuration, non-production NODE_ENV. Restored at the end.
+  const envSnapshot = { ...process.env };
+  const isolatedPrefixes = ["GEMINI_", "ANTHROPIC_", "DEEPSEEK_", "OPENAI_", "CUSTOM_AI_", "AGNES_", "TURNSTILE_", "DEFAULT_AI_"];
+  for (const key of Object.keys(process.env)) {
+    if (key === "CUSTOM_BASE_URL_ALLOWLIST") continue;
+    if (isolatedPrefixes.some((p) => key.startsWith(p)) || key === "VERCEL_ENV") delete process.env[key];
+  }
+  (process.env as any).NODE_ENV = "test";
+
   let passed = 0;
   let failed = 0;
   const check = (name: string, ok: boolean, detail = "") => {
@@ -74,11 +84,13 @@ export async function testAiRouteSuite(): Promise<{ passed: number; failed: numb
 
   // Rate limit: 20 requests per client IP per window, then 429.
   const limitIp = "203.0.113.200";
-  let last = 0;
+  const statuses: number[] = [];
   for (let i = 0; i < 21; i++) {
-    last = (await POST(makeRequest({ prompt: "x", config: { provider: "google", model: "m" } }, { headers: { "x-real-ip": limitIp } }))).status;
+    statuses.push((await POST(makeRequest({ prompt: "x", config: { provider: "google", model: "m" } }, { headers: { "x-real-ip": limitIp } }))).status);
   }
-  check("21st request from one IP is rate limited (429)", last === 429, `got ${last}`);
+  const firstTwenty = statuses.slice(0, 20);
+  check("requests 1-20 from one IP are not rate limited", firstTwenty.every((c) => c !== 429), `statuses: ${firstTwenty.join(",")}`);
+  check("request 21 from one IP is rate limited (429)", statuses[20] === 429, `got ${statuses[20]}`);
 
   // ---- Human verification (Turnstile session) ----
   const SECRET = "test-session-secret";
@@ -108,6 +120,8 @@ export async function testAiRouteSuite(): Promise<{ passed: number; failed: numb
   process.env.TURNSTILE_SESSION_SECRET = SECRET;
   const noToken = await sessionPOST(sessionRequest({}));
   check("/api/session rejects a missing token with 400", noToken.status === 400, `got ${noToken.status}`);
+  const oversized = await sessionPOST(sessionRequest({ token: "x".repeat(10_000) }));
+  check("/api/session rejects an oversized body with 413 before parsing", oversized.status === 413, `got ${oversized.status}`);
   const noSecret = await sessionPOST(sessionRequest({ token: "abc" }));
   check("/api/session fails closed (403) when TURNSTILE_SECRET_KEY is unset", noSecret.status === 403, `got ${noSecret.status}`);
 
@@ -136,7 +150,11 @@ export async function testAiRouteSuite(): Promise<{ passed: number; failed: numb
     if (v === undefined) delete (process.env as any)[k]; else (process.env as any)[k] = v;
   }
 
-  delete process.env.TURNSTILE_SESSION_SECRET;
+  // Restore the environment exactly as it was before the suite.
+  for (const key of Object.keys(process.env)) {
+    if (!(key in envSnapshot)) delete process.env[key];
+  }
+  for (const [key, value] of Object.entries(envSnapshot)) process.env[key] = value;
 
   console.log(`  ${passed} passed, ${failed} failed\n`);
   return { passed, failed };

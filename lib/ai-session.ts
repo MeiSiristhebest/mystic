@@ -20,8 +20,18 @@ declare global {
 
 let siteKey = "";
 let cached: { session: string; expiresAt: number } | null = null;
-let inflight: Promise<string | null> | null = null;
 let scriptPromise: Promise<void> | null = null;
+
+/**
+ * One shared verification attempt. Several callers may wait on it; it is only
+ * cancelled (widget removed, no session issued) once every waiter has gone away.
+ */
+type Attempt = { promise: Promise<string | null>; controller: AbortController; waiters: number };
+let attempt: Attempt | null = null;
+
+function abortError(): DOMException {
+  return new DOMException("Human verification was cancelled", "AbortError");
+}
 
 /** Called once at startup with the site key provided by the server layout. */
 export function setTurnstileSiteKey(key: string): void {
@@ -48,19 +58,25 @@ function loadTurnstileScript(): Promise<void> {
 }
 
 /** Runs one Turnstile challenge and resolves with its single-use token. */
-function obtainWidgetToken(): Promise<string> {
+function obtainWidgetToken(signal: AbortSignal): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const container = document.createElement("div");
     container.style.cssText = "position:fixed;bottom:16px;right:16px;z-index:50;";
     document.body.appendChild(container);
 
     let widgetId: string | undefined;
+    let settled = false;
     const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
       container.remove();
       fn();
     };
+    const onAbort = () => finish(() => reject(abortError()));
+    signal.addEventListener("abort", onAbort, { once: true });
     const timer = setTimeout(
       () => finish(() => reject(new Error("Human verification timed out"))),
       WIDGET_TIMEOUT_MS
@@ -76,17 +92,19 @@ function obtainWidgetToken(): Promise<string> {
   });
 }
 
-async function obtainSessionToken(): Promise<string | null> {
+async function obtainSessionToken(signal: AbortSignal): Promise<string | null> {
   // No site key means the server is not gating requests (local development).
   if (!siteKey) return null;
 
   await loadTurnstileScript();
-  const widgetToken = await obtainWidgetToken();
+  if (signal.aborted) throw abortError();
+  const widgetToken = await obtainWidgetToken(signal);
 
   const res = await fetch("/api/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ token: widgetToken }),
+    signal,
   });
   if (res.status === 204) return null; // server has no session secret configured (non-production)
   if (!res.ok) throw new Error((await res.text()) || "Human verification failed");
@@ -96,20 +114,54 @@ async function obtainSessionToken(): Promise<string | null> {
   return data.session;
 }
 
-/** Returns a valid session token, reusing the cached one until it nears expiry. */
-export async function getSessionToken(): Promise<string | null> {
+/** Resolves with the session token, or rejects with AbortError when the caller's signal fires. */
+export async function getSessionToken(signal?: AbortSignal): Promise<string | null> {
   if (cached && cached.expiresAt - REFRESH_MARGIN_MS > Date.now()) return cached.session;
-  if (!inflight) {
-    inflight = obtainSessionToken().finally(() => {
-      inflight = null;
+  if (signal?.aborted) throw abortError();
+
+  if (!attempt) {
+    const controller = new AbortController();
+    const current: Attempt = { controller, waiters: 0, promise: Promise.resolve(null) };
+    current.promise = obtainSessionToken(controller.signal).finally(() => {
+      if (attempt === current) attempt = null;
     });
+    attempt = current;
   }
-  return inflight;
+  const current = attempt;
+  current.waiters++;
+
+  return new Promise<string | null>((resolve, reject) => {
+    let done = false;
+    const release = () => {
+      done = true;
+      signal?.removeEventListener("abort", onAbort);
+      current.waiters--;
+    };
+    const onAbort = () => {
+      if (done) return;
+      release();
+      if (current.waiters === 0) current.controller.abort();
+      reject(abortError());
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    current.promise.then(
+      (value) => {
+        if (done) return;
+        release();
+        resolve(value);
+      },
+      (err) => {
+        if (done) return;
+        release();
+        reject(err);
+      }
+    );
+  });
 }
 
 /** fetch() that attaches the session header for /api/ai calls. */
 export async function authorizedFetch(input: string, init: RequestInit = {}): Promise<Response> {
-  const session = await getSessionToken();
+  const session = await getSessionToken(init.signal ?? undefined);
   const headers = new Headers(init.headers);
   if (session) headers.set(SESSION_HEADER, session);
   return fetch(input, { ...init, headers });

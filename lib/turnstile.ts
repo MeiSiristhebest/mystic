@@ -7,14 +7,15 @@ const VERIFY_TIMEOUT_MS = 5000;
 
 /**
  * Preview-only switch: TURNSTILE_DISABLED=1 turns the human check off.
- * On Vercel it only takes effect outside production (VERCEL_ENV !== "production");
- * elsewhere it only takes effect when NODE_ENV is not "production". It is ignored
- * in production, so setting it by mistake on the production deployment does nothing.
+ * On Vercel it only takes effect for preview/development deployments; elsewhere only
+ * for NODE_ENV development or test. Any other value keeps the check on.
  */
 export function isHumanCheckDisabled(): boolean {
   if (process.env.TURNSTILE_DISABLED !== "1") return false;
+  // Opt-in only: unknown or missing environments keep the check on.
   const vercelEnv = process.env.VERCEL_ENV;
-  return vercelEnv ? vercelEnv !== "production" : process.env.NODE_ENV !== "production";
+  if (vercelEnv) return vercelEnv === "preview" || vercelEnv === "development";
+  return process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
 }
 
 export type TurnstileResult = { ok: true } | { ok: false; reason: string };
@@ -33,6 +34,9 @@ export async function verifyTurnstileToken(token: string, remoteIp: string | nul
       body: form,
       signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
     });
+    if (!res.ok) {
+      return { ok: false, reason: res.status >= 500 ? "unavailable" : "rejected" };
+    }
     data = await res.json();
   } catch {
     return { ok: false, reason: "unavailable" };

@@ -2,10 +2,12 @@ import { NextRequest } from "next/server";
 import { checkRateLimit, getClientIp, UNIDENTIFIED_CLIENT_KEY } from "@/lib/rate-limit";
 import { signSessionToken } from "@/lib/session-token";
 import { isHumanCheckDisabled, verifyTurnstileToken } from "@/lib/turnstile";
+import { readBodyWithLimit } from "@/lib/body-limit";
 
 export const runtime = "edge";
 
 const MAX_TOKEN_CHARS = 2048;
+const MAX_BODY_BYTES = 4096;
 const SESSION_RATE_KEY_PREFIX = "session:";
 
 /**
@@ -28,9 +30,11 @@ export async function POST(req: NextRequest) {
     return new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "60" } });
   }
 
+  const raw = await readBodyWithLimit(req, MAX_BODY_BYTES);
+  if (raw === null) return new Response("Request body too large", { status: 413 });
   let body: any;
   try {
-    body = await req.json();
+    body = JSON.parse(raw);
   } catch {
     return new Response("Request body must be valid JSON", { status: 400 });
   }

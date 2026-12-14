@@ -16,6 +16,9 @@ interface UseAIChatOptions {
   provider?: AIProvider;
 }
 
+// Must not exceed the /api/ai prompt cap (MAX_PROMPT_MESSAGES).
+const MAX_HISTORY_MESSAGES = 200;
+
 export function useAIChat({ 
   type, 
   model, 
@@ -68,8 +71,11 @@ export function useAIChat({
       // If it's a follow-up, we pass the history to the model, but for the LAST user message, we pass the raw content (with context pins)
       let streamInput: any;
       if (isFollowUp) {
-        streamInput = newMessages.map((m, idx) => {
-          if (idx === newMessages.length - 1) {
+        // Keep the request within the server's history cap by dropping the oldest turns.
+        let history = newMessages.slice(-MAX_HISTORY_MESSAGES);
+        while (history.length > 1 && history[0].role !== 'user') history = history.slice(1);
+        streamInput = history.map((m, idx) => {
+          if (idx === history.length - 1) {
             return { role: m.role, parts: [{ text: rawContent }] };
           }
           return { role: m.role, parts: [{ text: m.content }] };

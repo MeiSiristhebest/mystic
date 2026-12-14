@@ -8,6 +8,7 @@ import { getCachedResponse, setCachedResponse, generateCacheKey } from "@/lib/ai
 import { checkRateLimit, getClientIp, UNIDENTIFIED_CLIENT_KEY } from "@/lib/rate-limit";
 import { SESSION_HEADER, verifySessionToken } from "@/lib/session-token";
 import { isHumanCheckDisabled } from "@/lib/turnstile";
+import { readBodyWithLimit } from "@/lib/body-limit";
 
 export const runtime = 'edge';
 export const maxDuration = 300;
@@ -23,7 +24,6 @@ const MAX_MODEL_ID_CHARS = 100;
 const MAX_PROVIDER_ID_CHARS = 50;
 const MAX_PROMPT_MESSAGES = 200;
 const MAX_OUTPUT_TOKENS = 8192;
-const DEFAULT_MAX_OUTPUT_TOKENS = MAX_OUTPUT_TOKENS;
 
 class RequestError extends Error {
   status: number;
@@ -31,34 +31,6 @@ class RequestError extends Error {
     super(message);
     this.status = status;
   }
-}
-
-/**
- * Reads the request body as UTF-8 while enforcing a byte cap during streaming.
- * Returns null when the cap is exceeded (the stream is cancelled).
- */
-async function readBodyWithLimit(req: NextRequest, maxBytes: number): Promise<string | null> {
-  if (!req.body) return "";
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(merged);
 }
 
 // Client-supplied base URLs are only used when their origin is explicitly
@@ -266,7 +238,7 @@ async function callAgnesStream(
   };
 
   if (userConfig.temperature !== undefined) agnesConfig.temperature = userConfig.temperature;
-  agnesConfig.max_tokens = userConfig.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+  if (userConfig.maxOutputTokens !== undefined) agnesConfig.max_tokens = userConfig.maxOutputTokens;
   if (userConfig.response_format === "json_object") {
     agnesConfig.response_format = { type: "json_object" };
   }
@@ -559,7 +531,7 @@ export async function POST(req: NextRequest) {
         model: modelInstance,
         messages,
         temperature: userConfig.temperature !== undefined ? userConfig.temperature : 0.7,
-        maxOutputTokens: userConfig.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+        maxOutputTokens: userConfig.maxOutputTokens,
         abortSignal: req.signal,
       });
 
