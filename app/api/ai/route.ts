@@ -149,6 +149,11 @@ function resolveCredentials(
     } catch {
       throw new RequestError(`Invalid customBaseUrl for ${providerLabel}`, 400);
     }
+    const parsed = new URL(customBaseUrl);
+    const isLoopback = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLoopback)) {
+      throw new RequestError(`customBaseUrl for ${providerLabel} must use https (http only for localhost)`, 400);
+    }
     if (!getCustomBaseUrlAllowlist().has(origin)) {
       throw new RequestError(`customBaseUrl for ${providerLabel} is not on the server allowlist`, 400);
     }
@@ -520,8 +525,12 @@ export async function POST(req: NextRequest) {
       userConfig.maxOutputTokens ?? "default-max",
       userConfig.response_format ?? "",
     ].join("|");
-    const cacheKey = generateCacheKey(prompt, cacheModelKey, systemInstruction);
-    const cached = getCachedResponse(cacheKey);
+    // Requests with their own credentials or endpoint bypass the cache entirely:
+    // the cache key cannot distinguish them, so a hit could leak another caller's answer.
+    const cacheKey = userConfig.customApiKey || userConfig.customBaseUrl
+      ? undefined
+      : generateCacheKey(prompt, cacheModelKey, systemInstruction);
+    const cached = cacheKey ? getCachedResponse(cacheKey) : undefined;
     if (cached) {
       return new Response(cached, {
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },

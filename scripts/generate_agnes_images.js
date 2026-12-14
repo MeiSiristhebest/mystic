@@ -72,6 +72,25 @@ const tasks = [
   }
 ];
 
+// Reads a response body with a byte cap, so an oversized API reply is cancelled, not buffered.
+async function readCapped(res, maxBytes) {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new Error("API response exceeds size limit");
+    }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks).toString("utf-8");
+}
+
 async function callAgnesApi(task) {
   // Native fetch: no shell is involved, so env values can never be interpreted as commands.
   const payload = {
@@ -86,7 +105,7 @@ async function callAgnesApi(task) {
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(60000),
   });
-  const text = await res.text();
+  const text = await readCapped(res, 1024 * 1024);
   if (!res.ok) throw new Error(`API HTTP ${res.status}: ${text.slice(0, 300)}`);
   const json = JSON.parse(text);
   const url = json.data?.[0]?.url;
