@@ -13,7 +13,7 @@ export const maxDuration = 300;
 // Caps keep a single request from exhausting provider quota / edge memory.
 // The face/palm flow sends a base64 image (<=4MB) inside `prompt`, so the
 // raw body budget is generous but bounded.
-const MAX_BODY_CHARS = 7_000_000;
+const MAX_BODY_BYTES = 7_000_000;
 const MAX_SYSTEM_INSTRUCTION_CHARS = 50_000;
 const MAX_PROMPT_SERIALIZED_CHARS = 6_000_000;
 const MAX_MODEL_ID_CHARS = 100;
@@ -22,6 +22,7 @@ const DEFAULT_MAX_OUTPUT_TOKENS = MAX_OUTPUT_TOKENS;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 const RATE_LIMIT_MAX_BUCKETS = 10_000;
+const UNIDENTIFIED_CLIENT_KEY = "__unidentified__";
 
 class RequestError extends Error {
   status: number;
@@ -66,6 +67,34 @@ function checkRateLimit(ip: string): boolean {
  * Returns null when no trustworthy address is present; those requests are
  * not rate-limited rather than sharing one bucket.
  */
+/**
+ * Reads the request body as UTF-8 while enforcing a byte cap during streaming.
+ * Returns null when the cap is exceeded (the stream is cancelled).
+ */
+async function readBodyWithLimit(req: NextRequest, maxBytes: number): Promise<string | null> {
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
+}
+
 function getClientIp(req: NextRequest): string | null {
   const realIp = req.headers.get("x-real-ip")?.trim();
   if (realIp) return realIp;
@@ -432,17 +461,19 @@ export async function POST(req: NextRequest) {
       return new Response("Unauthorized: Cross-origin requests are forbidden.", { status: 403 });
     }
 
-    const clientIp = getClientIp(req);
-    if (clientIp && !checkRateLimit(clientIp)) {
+    // Requests without a proxy-supplied IP share one bounded fallback bucket,
+    // so they cannot bypass the limit. Production traffic always carries a proxy IP.
+    const clientIp = getClientIp(req) ?? UNIDENTIFIED_CLIENT_KEY;
+    if (!checkRateLimit(clientIp)) {
       return new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "60" } });
     }
 
     const declaredLength = Number(req.headers.get("content-length") || 0);
-    if (declaredLength > MAX_BODY_CHARS) {
+    if (declaredLength > MAX_BODY_BYTES) {
       return new Response("Payload too large", { status: 413 });
     }
-    const rawBody = await req.text();
-    if (rawBody.length > MAX_BODY_CHARS) {
+    const rawBody = await readBodyWithLimit(req, MAX_BODY_BYTES);
+    if (rawBody === null) {
       return new Response("Payload too large", { status: 413 });
     }
     let body: any;

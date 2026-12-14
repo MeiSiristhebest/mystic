@@ -157,7 +157,7 @@ export class OracleService {
           chunks.push(value);
         }
         const buffer = Buffer.concat(chunks.map((c) => Buffer.from(c)));
-        const contentType = imgFetch.headers.get("content-type") || "image/png";
+        const contentType = imgFetch.headers.get("content-type") || "";
         if (!contentType.toLowerCase().startsWith("image/")) {
           throw new Error("Generated image response is not an image");
         }

@@ -9,6 +9,10 @@ if (!API_KEY) {
 // AGNES_API_URL is the API base (e.g. https://apihub.agnes-ai.com/v1), shared with the app.
 const API_BASE = (process.env.AGNES_API_URL || "https://apihub.agnes-ai.com/v1").replace(/\/+$/, "");
 const API_URL = `${API_BASE}/images/generations`;
+// Hosts images may be downloaded from; the configured API host is trusted as well.
+const ALLOWED_DOWNLOAD_HOSTS = new Set(["apihub.agnes-ai.com", "agnes-ai.com", "storage.googleapis.com", new URL(API_BASE).hostname]);
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
 
 const tasks = [
   {
@@ -54,10 +58,36 @@ async function callAgnesApi(task) {
 }
 
 async function downloadFile(url, dest) {
-  if (new URL(url).protocol !== "https:") throw new Error("Refusing non-HTTPS image URL");
-  const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
+  const parsed = new URL(url);
+  if (parsed.protocol !== "https:" || !ALLOWED_DOWNLOAD_HOSTS.has(parsed.hostname)) {
+    throw new Error(`Refusing image URL on untrusted host: ${parsed.hostname}`);
+  }
+  // Redirects are rejected so the host check above cannot be bypassed.
+  const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(60000) });
   if (!res.ok) throw new Error(`Image download HTTP ${res.status}`);
-  const buf = Buffer.from(await res.arrayBuffer());
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().startsWith("image/")) {
+    throw new Error(`Image download is not an image (content-type: ${contentType || "missing"})`);
+  }
+  const declared = Number(res.headers.get("content-length") || 0);
+  if (declared > MAX_IMAGE_BYTES) throw new Error("Image exceeds size limit");
+  if (!res.body) throw new Error("Image response has no body");
+
+  // Stream with a byte cap so a huge body is cancelled instead of buffered.
+  const reader = res.body.getReader();
+  const chunks = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received += value.byteLength;
+    if (received > MAX_IMAGE_BYTES) {
+      await reader.cancel();
+      throw new Error("Image exceeds size limit");
+    }
+    chunks.push(Buffer.from(value));
+  }
+  const buf = Buffer.concat(chunks);
   if (buf.length < 50000) {
     throw new Error(`Downloaded file too small: ${buf.length} bytes`);
   }
