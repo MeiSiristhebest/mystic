@@ -1,0 +1,15 @@
+# Gitleaks configuration. Extends the default rule set.
+title = "Mystic gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Historical findings that cannot be removed without rewriting shared history"
+# The Agnes key that appeared in these commits was revoked by the account owner.
+# Its literal is only present in the diff history, not in the current tree.
+# Remove these entries if history is ever rewritten.
+commits = [
+  "780f4da5cdcf683178fb93be79076b1846854313",
+  "6178986e97bb5e5032f7afd12e67b9506f8e6060",
+]
