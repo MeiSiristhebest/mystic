@@ -17,6 +17,8 @@ const MAX_BODY_BYTES = 7_000_000;
 const MAX_SYSTEM_INSTRUCTION_CHARS = 50_000;
 const MAX_PROMPT_SERIALIZED_CHARS = 6_000_000;
 const MAX_MODEL_ID_CHARS = 100;
+const MAX_PROVIDER_ID_CHARS = 50;
+const MAX_PROMPT_MESSAGES = 200;
 const MAX_OUTPUT_TOKENS = 8192;
 const DEFAULT_MAX_OUTPUT_TOKENS = MAX_OUTPUT_TOKENS;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -172,6 +174,21 @@ function validateRequestInput(body: any): string | null {
   }
   if (typeof userConfig !== "object" || userConfig === null || Array.isArray(userConfig)) {
     return "config must be an object";
+  }
+  if (Array.isArray(prompt)) {
+    if (prompt.length > MAX_PROMPT_MESSAGES) return "prompt has too many messages";
+    for (const entry of prompt) {
+      const ok = typeof entry === "string" || (typeof entry === "object" && entry !== null && !Array.isArray(entry));
+      if (!ok) return "prompt entries must be strings or message objects";
+    }
+  } else if (typeof prompt !== "string") {
+    return "prompt must be a string or an array of messages";
+  }
+  const providerValues = [body.provider, userConfig.provider];
+  for (const value of providerValues) {
+    if (value !== undefined && (typeof value !== "string" || value.length === 0 || value.length > MAX_PROVIDER_ID_CHARS)) {
+      return "provider must be a short non-empty string";
+    }
   }
   const serialized = typeof prompt === "string" ? prompt : JSON.stringify(prompt);
   if (serialized.length > MAX_PROMPT_SERIALIZED_CHARS) {
@@ -495,7 +512,15 @@ export async function POST(req: NextRequest) {
     const requestedProvider = body.provider || userConfig.provider;
 
     // Check Cache
-    const cacheKey = generateCacheKey(prompt, userConfig.model || DEFAULT_MODEL || "default", systemInstruction);
+    // Include provider and generation settings so a cached answer is never served for different parameters.
+    const cacheModelKey = [
+      requestedProvider || DEFAULT_PROVIDER || "default",
+      userConfig.model || DEFAULT_MODEL || "default",
+      userConfig.temperature ?? "default-temp",
+      userConfig.maxOutputTokens ?? "default-max",
+      userConfig.response_format ?? "",
+    ].join("|");
+    const cacheKey = generateCacheKey(prompt, cacheModelKey, systemInstruction);
     const cached = getCachedResponse(cacheKey);
     if (cached) {
       return new Response(cached, {

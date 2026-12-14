@@ -8,9 +8,15 @@ if (!API_KEY) {
 }
 // AGNES_API_URL is the API base (e.g. https://apihub.agnes-ai.com/v1), shared with the app.
 const API_BASE = (process.env.AGNES_API_URL || "https://apihub.agnes-ai.com/v1").replace(/\/+$/, "");
+const API_BASE_URL = new URL(API_BASE);
+if (API_BASE_URL.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(API_BASE_URL.hostname)) {
+  // The API key is sent in the Authorization header, so only HTTPS (or local dev) is allowed.
+  console.error("AGNES_API_URL must use https (http is only allowed for localhost).");
+  process.exit(1);
+}
 const API_URL = `${API_BASE}/images/generations`;
 // Hosts images may be downloaded from; the configured API host is trusted as well.
-const ALLOWED_DOWNLOAD_HOSTS = new Set(["apihub.agnes-ai.com", "agnes-ai.com", "storage.googleapis.com", new URL(API_BASE).hostname]);
+const ALLOWED_DOWNLOAD_HOSTS = new Set(["apihub.agnes-ai.com", "agnes-ai.com", "storage.googleapis.com", API_BASE_URL.hostname]);
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
 
