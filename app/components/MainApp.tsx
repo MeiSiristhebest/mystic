@@ -45,12 +45,6 @@ export default function App() {
   const hasAcceptedTerms = useAppStore((state) => state.hasAcceptedTerms);
   const setHasAcceptedTerms = useAppStore((state) => state.setHasAcceptedTerms);
 
-  // Global access for legacy or specialized components if needed
-  useEffect(() => {
-    (window as any).setActiveTab = setActiveTab;
-    return () => { delete (window as any).setActiveTab; };
-  }, [setActiveTab]);
-
   if (!isLoaded) {
     return <BreathingLoading text="正在同步星辰频率..." />;
   }

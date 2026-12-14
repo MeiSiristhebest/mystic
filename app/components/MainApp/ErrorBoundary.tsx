@@ -30,9 +30,9 @@ export default class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="min-h-screen bg-black text-red-500 p-8 flex flex-col items-center justify-center">
           <h1 className="text-2xl font-bold mb-4">Something went wrong</h1>
-          <pre className="bg-gray-900 p-4 rounded overflow-auto max-w-full">
-            {this.state.error?.toString()}
-          </pre>
+          <p className="text-gray-400 max-w-md text-center">
+            An unexpected error occurred. Reloading usually fixes it.
+          </p>
           <button
             onClick={() => window.location.reload()}
             className="mt-4 px-4 py-2 bg-red-600 text-white rounded"
