@@ -3,12 +3,14 @@ import { streamText } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { AKASHA_PERSONA, DEFAULT_PROVIDER, DEFAULT_MODEL, AIProvider } from "@/lib/ai";
+import { DEFAULT_PROVIDER, DEFAULT_MODEL, AIProvider } from "@/lib/ai";
+import { DEFAULT_PERSONA_ID, isPersonaId, personaIdFromText, personaText } from "@/lib/prompts/persona-registry";
 import { getCachedResponse, setCachedResponse, generateCacheKey } from "@/lib/ai-cache";
 import { checkRateLimit, getClientIp, UNIDENTIFIED_CLIENT_KEY } from "@/lib/rate-limit";
 import { SESSION_HEADER, verifySessionToken } from "@/lib/session-token";
 import { isHumanCheckDisabled } from "@/lib/turnstile";
 import { readBodyWithLimit } from "@/lib/body-limit";
+import { isBlockedHostLiteral, noRedirectFetch } from "@/lib/url-guard";
 
 export const runtime = 'edge';
 export const maxDuration = 300;
@@ -18,7 +20,6 @@ export const maxDuration = 300;
 // The face/palm flow sends a base64 image (<=4MB) inside `prompt`, so the
 // raw body budget is generous but bounded.
 const MAX_BODY_BYTES = 7_000_000;
-const MAX_SYSTEM_INSTRUCTION_CHARS = 50_000;
 const MAX_PROMPT_SERIALIZED_CHARS = 6_000_000;
 const MAX_MODEL_ID_CHARS = 100;
 const MAX_PROVIDER_ID_CHARS = 50;
@@ -77,7 +78,10 @@ function resolveCredentials(
       throw new RequestError(`Invalid customBaseUrl for ${providerLabel}`, 400);
     }
     const parsed = new URL(customBaseUrl);
-    const isLoopback = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    if (isBlockedHostLiteral(parsed.hostname)) {
+      throw new RequestError(`customBaseUrl for ${providerLabel} points at a private or reserved address`, 400);
+    }
+    const isLoopback = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
     if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLoopback)) {
       throw new RequestError(`customBaseUrl for ${providerLabel} must use https (http only for localhost)`, 400);
     }
@@ -100,7 +104,7 @@ function validateRequestInput(body: any): string | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return "Request body must be a JSON object";
   }
-  const { prompt, systemInstruction, config: userConfig = {} } = body;
+  const { prompt, persona, config: userConfig = {} } = body;
   if (prompt === undefined || prompt === null || prompt === "") {
     return "prompt is required";
   }
@@ -112,6 +116,10 @@ function validateRequestInput(body: any): string | null {
     for (const entry of prompt) {
       const ok = typeof entry === "string" || (typeof entry === "object" && entry !== null && !Array.isArray(entry));
       if (!ok) return "prompt entries must be strings or message objects";
+      // Instructions come only from the registered persona. A caller cannot add a system or developer message.
+      if (typeof entry === "object" && entry !== null && ["system", "developer"].includes(String((entry as any).role).toLowerCase())) {
+        return "system and developer messages are not accepted; use a persona";
+      }
     }
   } else if (typeof prompt !== "string") {
     return "prompt must be a string or an array of messages";
@@ -126,13 +134,15 @@ function validateRequestInput(body: any): string | null {
   if (serialized.length > MAX_PROMPT_SERIALIZED_CHARS) {
     return "prompt exceeds maximum allowed size";
   }
-  if (systemInstruction !== undefined) {
-    if (typeof systemInstruction !== "string") {
-      return "systemInstruction must be a string";
+  // Clients may not supply prompt text. Old clients still send a registered persona text,
+  // which is accepted only when it matches a registered persona exactly.
+  if (body.systemInstruction !== undefined) {
+    if (typeof body.systemInstruction !== "string" || !personaIdFromText(body.systemInstruction)) {
+      return "systemInstruction must match a registered persona; send persona instead";
     }
-    if (systemInstruction.length > MAX_SYSTEM_INSTRUCTION_CHARS) {
-      return "systemInstruction exceeds maximum allowed size";
-    }
+  }
+  if (persona !== undefined && !isPersonaId(persona)) {
+    return "persona must be a registered persona id";
   }
   const model = userConfig.model;
   if (model !== undefined && (typeof model !== "string" || model.length === 0 || model.length > MAX_MODEL_ID_CHARS)) {
@@ -170,26 +180,26 @@ function getLanguageModel(providerName?: string, userConfig: any = {}) {
     case "google":
     case "gemini": {
       const { key, baseURL } = resolveCredentials(userConfig, process.env.GEMINI_API_KEY, process.env.GEMINI_BASE_URL, "GEMINI");
-      const google = createGoogleGenerativeAI({ apiKey: key, baseURL });
+      const google = createGoogleGenerativeAI({ apiKey: key, baseURL, fetch: noRedirectFetch });
       return { model: google(modelId), modelId, provider: "google" };
     }
 
     case "anthropic":
     case "claude": {
       const { key, baseURL } = resolveCredentials(userConfig, process.env.ANTHROPIC_API_KEY, process.env.ANTHROPIC_BASE_URL, "ANTHROPIC");
-      const anthropic = createAnthropic({ apiKey: key, baseURL });
+      const anthropic = createAnthropic({ apiKey: key, baseURL, fetch: noRedirectFetch });
       return { model: anthropic(modelId), modelId, provider: "anthropic" };
     }
 
     case "deepseek": {
       const { key, baseURL } = resolveCredentials(userConfig, process.env.DEEPSEEK_API_KEY, process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com/v1", "DEEPSEEK");
-      const deepseek = createOpenAI({ apiKey: key, baseURL });
+      const deepseek = createOpenAI({ apiKey: key, baseURL, fetch: noRedirectFetch });
       return { model: deepseek(modelId), modelId, provider: "deepseek" };
     }
 
     case "openai": {
       const { key, baseURL } = resolveCredentials(userConfig, process.env.OPENAI_API_KEY, process.env.OPENAI_BASE_URL, "OPENAI");
-      const openai = createOpenAI({ apiKey: key, baseURL });
+      const openai = createOpenAI({ apiKey: key, baseURL, fetch: noRedirectFetch });
       return { model: openai(modelId), modelId, provider: "openai" };
     }
 
@@ -201,7 +211,7 @@ function getLanguageModel(providerName?: string, userConfig: any = {}) {
         process.env.CUSTOM_AI_BASE_URL || "http://localhost:11434/v1",
         "CUSTOM"
       );
-      const custom = createOpenAI({ apiKey: key, baseURL });
+      const custom = createOpenAI({ apiKey: key, baseURL, fetch: noRedirectFetch });
       return { model: custom(modelId), modelId, provider: provider || "custom" };
     }
   }
@@ -268,6 +278,7 @@ async function callAgnesStream(
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
+      redirect: "error",
       body: JSON.stringify(agnesConfig),
       signal: abortController.signal
     });
@@ -452,9 +463,10 @@ export async function POST(req: NextRequest) {
     }
     const {
       prompt,
-      systemInstruction = AKASHA_PERSONA,
       config: userConfig = {},
     } = body;
+    const legacyPersonaId = typeof body.systemInstruction === "string" ? personaIdFromText(body.systemInstruction) : undefined;
+    const systemInstruction = personaText(body.persona ?? legacyPersonaId ?? DEFAULT_PERSONA_ID);
     
     const requestedProvider = body.provider || userConfig.provider;
 

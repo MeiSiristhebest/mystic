@@ -8,6 +8,7 @@ import { testBaziSuite } from "../tests/bazi/bazi.spec";
 import { testConflictSuite } from "../tests/reasoning/conflict.spec";
 import { testAiRouteSuite } from "../tests/api/ai-route.spec";
 import { testGarbledTextSuite } from "../tests/text/garbled.spec";
+import { testSecuritySuite } from "../tests/api/security.spec";
 
 async function main() {
   console.log("================================================================================");
@@ -65,6 +66,11 @@ async function main() {
   const r7 = testGarbledTextSuite();
   totalPassed += r7.passed;
   totalFailed += r7.failed;
+  console.log();
+
+  const rSec = await testSecuritySuite();
+  totalPassed += rSec.passed;
+  totalFailed += rSec.failed;
   console.log();
 
   console.log("================================================================================");

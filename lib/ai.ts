@@ -32,6 +32,7 @@ export interface AIInvocationConfig {
 
 // Re-export all personas from the modular persona registry
 export * from './prompts/personas';
+import { personaIdFromText } from './prompts/persona-registry';
 
 import { AKASHA_PERSONA } from './prompts/personas';
 
@@ -71,13 +72,19 @@ export async function* generateContentStream(
     }
   }
 
+  // The server accepts only registered persona ids, never prompt text.
+  const persona = personaIdFromText(systemInstruction);
+  if (!persona) {
+    throw new Error('Unregistered persona: add it to lib/prompts/persona-registry.ts');
+  }
+
   const response = await authorizedFetch('/api/ai', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ 
-      prompt, 
-      systemInstruction, 
-      config, 
+    body: JSON.stringify({
+      prompt,
+      persona,
+      config,
       provider: config.provider || DEFAULT_PROVIDER
     }),
     signal

@@ -9,6 +9,7 @@ import { CATEGORIES, SPREAD_MODES } from "./constants";
 
 import { useAIChat } from "@/hooks/useAIChat";
 import { generateContent } from "@/lib/ai";
+import { TAROT_MATCHER_PERSONA } from "@/lib/prompts/persona-registry";
 import { getTarotPrompt } from '@/lib/prompts';
 import { getDailyTarotCards } from "@/lib/tarot-data";
 import { useJourney } from "@/hooks/useJourney";
@@ -77,7 +78,7 @@ export function MysticTarot({ initialHandoff, clearHandoff }: MysticTarotProps =
 
       const jsonStr = await generateContent(
         prompt, 
-        "你是一位精准的塔罗匹配师，只输出合法JSON。", 
+        TAROT_MATCHER_PERSONA,
         { responseMimeType: 'application/json' },
         matchAbortControllerRef.current.signal
       );

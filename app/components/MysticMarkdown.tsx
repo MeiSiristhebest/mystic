@@ -237,6 +237,7 @@ const MemoPre = React.memo(({ children }: { children?: React.ReactNode }) => (
 MemoPre.displayName = "MemoPre";
 
 import remarkGfm from "remark-gfm";
+import rehypeSanitize from "rehype-sanitize";
 
 const MemoTable = React.memo(({ children }: { children?: React.ReactNode }) => (
   <div className="w-full overflow-x-auto my-10 rounded-[2rem] bg-[#0c0617]/90 border border-[#C9A84C]/35 shadow-[0_20px_60px_rgba(0,0,0,0.85)] custom-scrollbar">
@@ -342,7 +343,7 @@ const MysticMarkdown = React.memo(({ content, cards, hideCards, isLoading, cente
         </div>
 
       )}
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={componentsMap}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]} components={componentsMap}>
         {processedContent}
       </ReactMarkdown>
 
