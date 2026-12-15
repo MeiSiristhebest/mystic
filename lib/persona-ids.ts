@@ -1,6 +1,7 @@
 /**
- * Client-safe persona ids. This file contains no prompt text, so it can be imported
- * by browser code. The matching text lives only on the server, in lib/prompts/persona-registry.ts.
+ * Client-safe persona ids. This file contains no prompt text, so browser code can import it.
+ * The text itself lives in lib/prompts/personas.ts and lib/prompts/nihaixia.ts. The server maps
+ * each id to its text in lib/prompts/persona-registry.ts.
  */
 export const PERSONA = {
   akasha: "akasha:grounded",
@@ -24,16 +25,14 @@ export const PERSONA = {
 
 export type PersonaId = (typeof PERSONA)[keyof typeof PERSONA];
 
-/** The Akasha persona depends on the user's chosen oracle tone. */
+/**
+ * The Akasha persona depends on the user's oracle tone. This mirrors getAkashaPersona:
+ * empty or missing means "grounded", and any unrecognized tone falls back to "direct".
+ */
 export function akashaPersonaId(tone?: string): PersonaId {
-  switch (tone) {
-    case "classical":
-      return PERSONA.akashaClassical;
-    case "poetic":
-      return PERSONA.akashaPoetic;
-    case "direct":
-      return PERSONA.akashaDirect;
-    default:
-      return PERSONA.akasha;
-  }
+  const t = tone || "grounded";
+  if (t === "grounded") return PERSONA.akasha;
+  if (t === "classical") return PERSONA.akashaClassical;
+  if (t === "poetic") return PERSONA.akashaPoetic;
+  return PERSONA.akashaDirect;
 }

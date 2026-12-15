@@ -31,7 +31,8 @@ export const DISCOVERY_INLINE_PERSONA = "你是一位深层心理学专家、荣
 
 export const ORACLE_TONES: readonly OracleTone[] = ["grounded", "classical", "poetic", "direct"];
 
-// Typed as Record<PersonaId, string>: TypeScript fails the build if an id has no text, or a text has no id.
+// Typed as Record<PersonaId, string>: TypeScript fails the build if an id has no text.
+// It does not catch a text that is missing from this map, so new personas must be added here by hand.
 const REGISTRY: Record<PersonaId, string> = {
   [PERSONA.akasha]: getAkashaPersona("grounded"),
   [PERSONA.akashaClassical]: getAkashaPersona("classical"),

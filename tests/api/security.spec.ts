@@ -1,7 +1,7 @@
 import { isBlockedHostLiteral } from "../../lib/url-guard";
 import { DEFAULT_PERSONA_ID, isPersonaId, personaIdFromText, personaText, ORACLE_TONES, TAROT_MATCHER_PERSONA } from "../../lib/prompts/persona-registry";
 import { getAkashaPersona, SHADOW_WORK_PERSONA, DISCOVERY_PERSONA } from "../../lib/prompts/personas";
-import { PERSONA } from "../../lib/persona-ids";
+import { PERSONA, akashaPersonaId } from "../../lib/persona-ids";
 
 /**
  * Regression suite for the server-side trust boundaries:
@@ -53,6 +53,11 @@ export async function testSecuritySuite(): Promise<{ passed: number; failed: num
   check("every client persona id is registered on the server", clientIds.every((id) => isPersonaId(id)), clientIds.filter((id) => !isPersonaId(id)).join(", "));
   check("client persona ids are unique", new Set(clientIds).size === clientIds.length);
   check("the Akasha id maps to the grounded text", personaText(PERSONA.akasha) === getAkashaPersona("grounded"));
+  const tonesToCheck = [...ORACLE_TONES, "unrecognized-tone", ""];
+  check(
+    "akashaPersonaId resolves to the same text as getAkashaPersona for every tone, including unknown",
+    tonesToCheck.every((tone) => personaText(akashaPersonaId(tone)) === getAkashaPersona((tone || "grounded") as any)),
+  );
   check("tarot matcher text has a registered id", personaIdFromText(TAROT_MATCHER_PERSONA) === "tarot-matcher");
   check("all four Akasha tones are registered", ORACLE_TONES.every((tone) => personaIdFromText(getAkashaPersona(tone)) === `akasha:${tone}`));
 
