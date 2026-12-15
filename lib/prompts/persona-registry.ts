@@ -22,6 +22,9 @@ import {
 } from "./personas";
 import { NIHAIXIA_PERSONA } from "./nihaixia";
 
+/** Used by the Tarot "auto-match" action. Output is strict JSON, so this text must not change silently. */
+export const TAROT_MATCHER_PERSONA = "你是一位精准的塔罗匹配师，只输出合法JSON。";
+
 /** Used by the Discovery view. Its text is intentionally short, kept as a registered constant. */
 export const DISCOVERY_INLINE_PERSONA =
   "你是一位深层心理学专家、荣格分析师及神秘学导师。";
@@ -45,6 +48,7 @@ const REGISTRY = {
   discovery: DISCOVERY_PERSONA,
   "discovery-inline": DISCOVERY_INLINE_PERSONA,
   nihaixia: NIHAIXIA_PERSONA,
+  "tarot-matcher": TAROT_MATCHER_PERSONA,
 } as const satisfies Record<string, string>;
 
 export type PersonaId = keyof typeof REGISTRY;

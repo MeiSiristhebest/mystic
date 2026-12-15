@@ -81,10 +81,10 @@ export async function* generateContentStream(
   const response = await authorizedFetch('/api/ai', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ 
-      prompt, 
-      persona, 
-      config, 
+    body: JSON.stringify({
+      prompt,
+      persona,
+      config,
       provider: config.provider || DEFAULT_PROVIDER
     }),
     signal

@@ -4,7 +4,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { DEFAULT_PROVIDER, DEFAULT_MODEL, AIProvider } from "@/lib/ai";
-import { DEFAULT_PERSONA_ID, isPersonaId, personaText } from "@/lib/prompts/persona-registry";
+import { DEFAULT_PERSONA_ID, isPersonaId, personaIdFromText, personaText } from "@/lib/prompts/persona-registry";
 import { getCachedResponse, setCachedResponse, generateCacheKey } from "@/lib/ai-cache";
 import { checkRateLimit, getClientIp, UNIDENTIFIED_CLIENT_KEY } from "@/lib/rate-limit";
 import { SESSION_HEADER, verifySessionToken } from "@/lib/session-token";
@@ -81,7 +81,7 @@ function resolveCredentials(
     if (isBlockedHostLiteral(parsed.hostname)) {
       throw new RequestError(`customBaseUrl for ${providerLabel} points at a private or reserved address`, 400);
     }
-    const isLoopback = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    const isLoopback = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
     if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLoopback)) {
       throw new RequestError(`customBaseUrl for ${providerLabel} must use https (http only for localhost)`, 400);
     }
@@ -116,6 +116,10 @@ function validateRequestInput(body: any): string | null {
     for (const entry of prompt) {
       const ok = typeof entry === "string" || (typeof entry === "object" && entry !== null && !Array.isArray(entry));
       if (!ok) return "prompt entries must be strings or message objects";
+      // Instructions come only from the registered persona. A caller cannot add a system or developer message.
+      if (typeof entry === "object" && entry !== null && ["system", "developer"].includes(String((entry as any).role).toLowerCase())) {
+        return "system and developer messages are not accepted; use a persona";
+      }
     }
   } else if (typeof prompt !== "string") {
     return "prompt must be a string or an array of messages";
@@ -130,9 +134,12 @@ function validateRequestInput(body: any): string | null {
   if (serialized.length > MAX_PROMPT_SERIALIZED_CHARS) {
     return "prompt exceeds maximum allowed size";
   }
-  // Clients may not supply prompt text. Only registered persona ids are accepted.
+  // Clients may not supply prompt text. Old clients still send a registered persona text,
+  // which is accepted only when it matches a registered persona exactly.
   if (body.systemInstruction !== undefined) {
-    return "systemInstruction is not accepted; send a persona id instead";
+    if (typeof body.systemInstruction !== "string" || !personaIdFromText(body.systemInstruction)) {
+      return "systemInstruction must match a registered persona; send persona instead";
+    }
   }
   if (persona !== undefined && !isPersonaId(persona)) {
     return "persona must be a registered persona id";
@@ -458,7 +465,8 @@ export async function POST(req: NextRequest) {
       prompt,
       config: userConfig = {},
     } = body;
-    const systemInstruction = personaText(body.persona ?? DEFAULT_PERSONA_ID);
+    const legacyPersonaId = typeof body.systemInstruction === "string" ? personaIdFromText(body.systemInstruction) : undefined;
+    const systemInstruction = personaText(body.persona ?? legacyPersonaId ?? DEFAULT_PERSONA_ID);
     
     const requestedProvider = body.provider || userConfig.provider;
 
