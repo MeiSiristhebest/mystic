@@ -160,7 +160,7 @@ export default function DiscoveryView({ onComplete }: { onComplete?: () => void 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: promptText,
-          systemInstruction: "你是一位深层心理学专家、荣格分析师及神秘学导师。",
+          persona: "discovery-inline",
           config: { responseMimeType: "application/json" }
         }),
         signal: abortControllerRef.current.signal

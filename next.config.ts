@@ -14,13 +14,9 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   images: {
+    // Only the remote paths the app actually loads through next/image.
+    // Tarot card art is loaded with plain <img> tags and does not go through this list.
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'picsum.photos',
-        port: '',
-        pathname: '/**',
-      },
       {
         protocol: 'https',
         hostname: 'www.trustedtarot.com',
@@ -31,13 +27,13 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'raw.githubusercontent.com',
         port: '',
-        pathname: '/**',
+        pathname: '/wpwarman/TarotImages/**',
       },
       {
         protocol: 'https',
         hostname: 'images.unsplash.com',
         port: '',
-        pathname: '/**',
+        pathname: '/photo-*',
       },
     ],
   },
