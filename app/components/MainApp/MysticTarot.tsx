@@ -78,7 +78,7 @@ export function MysticTarot({ initialHandoff, clearHandoff }: MysticTarotProps =
 
       const jsonStr = await generateContent(
         prompt, 
-        TAROT_MATCHER_PERSONA, 
+        TAROT_MATCHER_PERSONA,
         { responseMimeType: 'application/json' },
         matchAbortControllerRef.current.signal
       );
