@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { PERSONA } from '@/lib/persona-ids';
 import { motion } from "motion/react";
 import { Moon, MessageCircle, Send } from "lucide-react";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -7,7 +8,6 @@ import { useJourney } from "@/hooks/useJourney";
 import BreathingLoading from "./BreathingLoading";
 import MysticMarkdown from "./MysticMarkdown";
 import { getSubconsciousPrompt } from '@/lib/prompts';
-import { SUBCONSCIOUS_DREAM_PERSONA, SUBCONSCIOUS_FOOL_PERSONA } from "@/lib/ai";
 
 interface SubconsciousAppProps {
   initialHandoff?: any;
@@ -39,7 +39,7 @@ export default function SubconsciousApp({ initialHandoff, clearHandoff }: Subcon
   
   const { messages, sendMessage, isLoading, error } = useAIChat({
     type: 'subconscious',
-    systemInstruction: mode === 'dream' ? SUBCONSCIOUS_DREAM_PERSONA : SUBCONSCIOUS_FOOL_PERSONA,
+    persona: mode === 'dream' ? PERSONA.subconsciousDream : PERSONA.subconsciousFool,
   });
 
   const handleSend = async () => {

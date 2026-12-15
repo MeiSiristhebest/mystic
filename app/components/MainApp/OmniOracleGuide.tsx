@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { PERSONA } from '@/lib/persona-ids';
 import { motion, AnimatePresence } from "motion/react";
 import { Send, X, Sparkles, ArrowRight } from "lucide-react";
 import { useAIStream } from "@/hooks/useAIStream";
-import { ORCHESTRATOR_PERSONA } from "@/lib/ai";
 import { AmbientCosmicBackground } from "./Visuals";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { DivinationHandoff } from "@/app/types/divination";
@@ -61,7 +61,7 @@ ${historyContext}
 <user_query>${userMsg}</user_query>
       `;
       
-      for await (const chunk of stream(prompt, ORCHESTRATOR_PERSONA)) {
+      for await (const chunk of stream(prompt, PERSONA.orchestrator)) {
         fullResponse += chunk;
         
         const displayResponse = cleanMysticContent(fullResponse);

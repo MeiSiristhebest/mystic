@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { PERSONA } from '@/lib/persona-ids';
 import { motion } from "motion/react";
 import { ShieldAlert, Send, AlertTriangle } from "lucide-react";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -6,7 +7,6 @@ import { useAIChat } from "@/hooks/useAIChat";
 import { useJourney } from "@/hooks/useJourney";
 import BreathingLoading from "./BreathingLoading";
 import MysticMarkdown from "./MysticMarkdown";
-import { SHADOW_WORK_PERSONA } from "@/lib/ai";
 import { getShadowWorkPrompt } from "@/lib/prompts";
 
 interface ShadowWorkAppProps {
@@ -35,7 +35,7 @@ export default function ShadowWorkApp({ initialHandoff, clearHandoff }: ShadowWo
 
   const { messages, sendMessage, isLoading, error } = useAIChat({
     type: 'shadow_work',
-    systemInstruction: SHADOW_WORK_PERSONA,
+    persona: PERSONA.shadowWork,
   });
 
   const handleSend = async () => {

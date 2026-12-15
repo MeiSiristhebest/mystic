@@ -9,7 +9,7 @@ import { CATEGORIES, SPREAD_MODES } from "./constants";
 
 import { useAIChat } from "@/hooks/useAIChat";
 import { generateContent } from "@/lib/ai";
-import { TAROT_MATCHER_PERSONA } from "@/lib/prompts/persona-registry";
+import { PERSONA } from "@/lib/persona-ids";
 import { getTarotPrompt } from '@/lib/prompts';
 import { getDailyTarotCards } from "@/lib/tarot-data";
 import { useJourney } from "@/hooks/useJourney";
@@ -78,7 +78,7 @@ export function MysticTarot({ initialHandoff, clearHandoff }: MysticTarotProps =
 
       const jsonStr = await generateContent(
         prompt, 
-        TAROT_MATCHER_PERSONA,
+        PERSONA.tarotMatcher,
         { responseMimeType: 'application/json' },
         matchAbortControllerRef.current.signal
       );

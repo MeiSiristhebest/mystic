@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useRef, useMemo, useCallback } from "react";
+import { PERSONA } from '@/lib/persona-ids';
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useAIChat } from "@/hooks/useAIChat";
 import { usePosterGenerator } from "@/hooks/usePosterGenerator";
 import { TCMService } from "@/lib/services/tcmService";
 import { HEALTH_STANDARDS } from "@/lib/nihaixia";
-import { getNihaixiaDiagnosticPrompt, NIHAIXIA_PERSONA } from "@/lib/prompts";
+import { getNihaixiaDiagnosticPrompt } from "@/lib/prompts";
 import { playMysticChime, triggerHapticVibration } from "@/lib/audio";
 
 export function useRenjiPresenter() {
@@ -43,7 +44,7 @@ export function useRenjiPresenter() {
 
   const { messages, sendMessage, isLoading, isStreaming, resetChat } = useAIChat({ 
     type: 'renji',
-    systemInstruction: NIHAIXIA_PERSONA 
+    persona: PERSONA.nihaixia 
   });
   const [chatInput, setChatInput] = useState("");
 

@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { generateContentStream, AKASHA_PERSONA, AIProvider } from '@/lib/ai';
+import { generateContentStream, AIProvider } from '@/lib/ai';
+import { PERSONA, type PersonaId } from '@/lib/persona-ids';
 
 export function useAIStream(options: { model?: string, config?: any, provider?: AIProvider, timeoutMs?: number } = {}) {
   const [isLoading, setIsLoading] = useState(false);
@@ -8,7 +9,7 @@ export function useAIStream(options: { model?: string, config?: any, provider?: 
 
   const stream = useCallback(async function* (
     prompt: string | unknown[],
-    systemInstruction: string = AKASHA_PERSONA
+    persona: PersonaId = PERSONA.akasha
   ) {
     setIsLoading(true);
     setError(null);
@@ -30,7 +31,7 @@ export function useAIStream(options: { model?: string, config?: any, provider?: 
     try {
       const responseStream = generateContentStream(
         prompt as any,
-        systemInstruction,
+        persona,
         abortControllerRef.current.signal,
         { model: options.model, provider: options.provider, ...options.config }
       );

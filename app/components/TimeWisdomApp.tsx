@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { PERSONA } from '@/lib/persona-ids';
 import { motion, AnimatePresence } from "motion/react";
 import { Clock, Moon, Sun, Star, Globe, Zap, AlertTriangle, Activity, Send } from "lucide-react";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -9,7 +10,6 @@ import { useJourney } from "@/hooks/useJourney";
 import BreathingLoading from "./BreathingLoading";
 import MysticMarkdown from "./MysticMarkdown";
 import { getTimeWisdomPrompt } from '@/lib/prompts';
-import { TIME_WISDOM_PERSONA } from "@/lib/ai";
 
 // Dynamic Global Context instruction
 const GLOBAL_CONTEXT_INSTRUCTION = `
@@ -59,7 +59,7 @@ export default function TimeWisdomApp() {
 
   const { messages, setMessages, sendMessage, isLoading, error } = useAIChat({
     type: 'time',
-    systemInstruction: TIME_WISDOM_PERSONA,
+    persona: PERSONA.timeWisdom,
   });
 
   const generateReading = useCallback(async () => {

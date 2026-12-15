@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from "react";
+import { PERSONA } from '@/lib/persona-ids';
 import { motion, AnimatePresence } from "motion/react";
 import { Sparkles, AlertCircle, Send, Users, Compass, HeartHandshake, ShieldCheck, Flame, Scale, Clock } from "lucide-react";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -10,7 +11,6 @@ import { useJourney } from "@/hooks/useJourney";
 import BreathingLoading from "./BreathingLoading";
 import MysticMarkdown from "./MysticMarkdown";
 import { getSynastryPrompt, getVedicSynastryPrompt } from '@/lib/prompts';
-import { SYNASTRY_PERSONA } from "@/lib/ai";
 import { cryptoShuffle, getCryptoRandom } from "@/lib/random";
 import { getVedicSynastryServerData } from "@/app/actions/aiActions";
 
@@ -36,7 +36,7 @@ export default function SynastryApp() {
 
   const { messages, sendMessage, isLoading, resetChat } = useAIChat({
     type: 'synastry',
-    systemInstruction: SYNASTRY_PERSONA,
+    persona: PERSONA.synastry,
   });
 
   const handleTwoPersonSynastry = async () => {

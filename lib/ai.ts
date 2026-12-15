@@ -30,11 +30,9 @@ export interface AIInvocationConfig {
   [key: string]: any;
 }
 
-// Re-export all personas from the modular persona registry
-export * from './prompts/personas';
-import { personaIdFromText } from './prompts/persona-registry';
+import { PERSONA, type PersonaId } from './persona-ids';
+export type { PersonaId } from './persona-ids';
 
-import { AKASHA_PERSONA } from './prompts/personas';
 
 /** Set by /api/ai when it flushes a leading space to open the stream early. */
 export const STREAM_LEAD_HEADER = "X-Mystic-Stream-Lead";
@@ -51,11 +49,11 @@ export function consumeStreamLead(chunk: string, state: { pending: boolean }): s
 
 /**
  * Unified streaming content generation using the secure /api/ai route.
- * Intelligently handles both (prompt, systemInstruction, signal, config) and (prompt, systemInstruction, config, signal).
+ * Accepts (prompt, persona, signal, config) or (prompt, persona, config, signal).
  */
 export async function* generateContentStream(
   prompt: string | any[],
-  systemInstruction: string = AKASHA_PERSONA,
+  persona: PersonaId = PERSONA.akasha,
   arg3?: AbortSignal | AIInvocationConfig,
   arg4?: any
 ): AsyncIterable<string> {
@@ -70,12 +68,6 @@ export async function* generateContentStream(
     if (arg4 instanceof AbortSignal || (arg4 && typeof arg4 === 'object' && 'aborted' in arg4)) {
       signal = arg4;
     }
-  }
-
-  // The server accepts only registered persona ids, never prompt text.
-  const persona = personaIdFromText(systemInstruction);
-  if (!persona) {
-    throw new Error('Unregistered persona: add it to lib/prompts/persona-registry.ts');
   }
 
   const response = await authorizedFetch('/api/ai', {
@@ -114,12 +106,12 @@ export async function* generateContentStream(
  */
 export async function generateContent(
   prompt: string | any[],
-  systemInstruction: string = AKASHA_PERSONA,
+  persona: PersonaId = PERSONA.akasha,
   arg3?: AbortSignal | AIInvocationConfig,
   arg4?: any
 ): Promise<string> {
   let full = "";
-  for await (const chunk of generateContentStream(prompt, systemInstruction, arg3, arg4)) {
+  for await (const chunk of generateContentStream(prompt, persona, arg3, arg4)) {
     full += chunk;
   }
   return full.trim();

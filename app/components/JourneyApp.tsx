@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { PERSONA } from '@/lib/persona-ids';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ChevronDown, 
@@ -34,7 +35,6 @@ import { useJourney } from '@/hooks/useJourney';
 import { useAIChat } from '@/hooks/useAIChat';
 import { useAIStream } from '@/hooks/useAIStream';
 import { useUserProfile } from '@/hooks/useUserProfile';
-import { AKASHA_PERSONA } from '@/lib/ai';
 import { JourneyEntry, JourneyStatusTag } from '@/app/types/divination';
 import MysticChatInterface from './MainApp/MysticChatInterface';
 import EntryDetailRenderer from './MainApp/Journey/EntryDetailRenderer';
@@ -279,7 +279,7 @@ ${JSON.stringify(profile)}
 
     try {
       let fullEcho = "";
-      for await (const chunk of stream(prompt, AKASHA_PERSONA)) {
+      for await (const chunk of stream(prompt, PERSONA.akasha)) {
         fullEcho += chunk;
         setEchoText(fullEcho);
       }

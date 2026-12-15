@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
+import { PERSONA } from '@/lib/persona-ids';
 import { motion, AnimatePresence } from "motion/react";
 import {
   Sparkles,
@@ -27,7 +28,6 @@ import { MysticImage } from "./MysticImage";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useJourney } from "@/hooks/useJourney";
 import { useAIStream } from "@/hooks/useAIStream";
-import { AKASHA_PERSONA } from "@/lib/ai";
 import { getSunSign } from "@/lib/astrology";
 import { getFromIndexedDB, saveToIndexedDB } from "@/lib/storage";
 import { useAppStore } from "@/lib/store";
@@ -158,7 +158,7 @@ export function TodayView() {
 
     let fullOutput = "";
     try {
-      for await (const chunk of stream(prompt, AKASHA_PERSONA)) {
+      for await (const chunk of stream(prompt, PERSONA.akasha)) {
         fullOutput += chunk;
       }
 
