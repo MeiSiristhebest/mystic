@@ -5,7 +5,8 @@ import { getAkashaPersona, SHADOW_WORK_PERSONA, DISCOVERY_PERSONA } from "../../
 /**
  * Regression suite for the server-side trust boundaries:
  * - customBaseUrl must not point at private, link-local, or reserved addresses
- * - /api/ai accepts only registered persona ids (route checks live in ai-route.spec.ts)
+ * - /api/ai accepts a registered persona id, or (legacy) the exact text of a registered persona.
+ *   Any other systemInstruction is rejected. Route-level checks live in ai-route.spec.ts.
  */
 export async function testSecuritySuite(): Promise<{ passed: number; failed: number }> {
   console.log("▶ [TEST SUITE] Trust boundaries: SSRF guard & persona registry");
