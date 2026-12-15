@@ -44,7 +44,7 @@ export function useRenjiPresenter() {
 
   const { messages, sendMessage, isLoading, isStreaming, resetChat } = useAIChat({ 
     type: 'renji',
-    persona: PERSONA.nihaixia 
+    persona: PERSONA.nihaixia,
   });
   const [chatInput, setChatInput] = useState("");
 
