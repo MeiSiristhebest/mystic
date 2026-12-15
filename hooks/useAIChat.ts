@@ -4,14 +4,14 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { useAIStream } from './useAIStream';
 import { useJourney } from './useJourney';
 import { Message, DivinationType } from '@/app/types/divination';
-import { AKASHA_PERSONA, getAkashaPersona } from '@/lib/prompts';
+import { PERSONA, akashaPersonaId, type PersonaId } from '@/lib/persona-ids';
 import { AIProvider } from '@/lib/ai';
 import { useUserProfile } from './useUserProfile';
 
 interface UseAIChatOptions {
   type: DivinationType;
   model?: string;
-  systemInstruction?: string;
+  persona?: PersonaId;
   initialMessages?: Message[];
   provider?: AIProvider;
 }
@@ -22,7 +22,7 @@ const MAX_HISTORY_MESSAGES = 200;
 export function useAIChat({ 
   type, 
   model, 
-  systemInstruction = AKASHA_PERSONA,
+  persona = PERSONA.akasha,
   initialMessages = [],
   provider
 }: UseAIChatOptions) {
@@ -32,9 +32,10 @@ export function useAIChat({
   const { addEntry, updateEntry } = useJourney();
   const { profile } = useUserProfile();
 
-  const effectivePersona = systemInstruction === AKASHA_PERSONA 
-    ? getAkashaPersona(profile.oracleTone || 'grounded') 
-    : systemInstruction;
+  // The Akasha persona follows the user's oracle tone. Other personas are used as chosen.
+  const effectivePersona: PersonaId = persona === PERSONA.akasha
+    ? akashaPersonaId(profile.oracleTone)
+    : persona;
 
 
   const resetChat = useCallback(() => {
@@ -46,7 +47,7 @@ export function useAIChat({
   const sendMessage = useCallback(async (
     prompt: string | any[],
     entryMetadata?: { title: string; summaryPrefix?: string; details: any },
-    customSystemInstruction?: string,
+    customPersona?: PersonaId,
     displayPrompt?: string
   ) => {
     const isFollowUp = messages.length > 0;
@@ -65,7 +66,7 @@ export function useAIChat({
 
     try {
       let fullResponse = "";
-      const si = customSystemInstruction || effectivePersona;
+      const si = customPersona || effectivePersona;
 
       
       // If it's a follow-up, we pass the history to the model, but for the LAST user message, we pass the raw content (with context pins)

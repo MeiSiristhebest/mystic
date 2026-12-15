@@ -1,5 +1,6 @@
 "use client";
 import { isGarbledText } from "@/lib/text-sanitize";
+import { PERSONA } from '@/lib/persona-ids';
 
 import { useMemo, useState, useEffect } from "react";
 import { motion } from "motion/react";
@@ -21,7 +22,6 @@ import BreathingLoading from "../BreathingLoading";
 import { useAppStore } from "@/lib/store";
 import { MoodCheckIn } from "./MoodCheckIn";
 import { useAIStream } from "@/hooks/useAIStream";
-import { AKASHA_PERSONA } from "@/lib/ai";
 import { getSoulAdvicePrompt } from "@/lib/prompts";
 import { getFromIndexedDB, saveToIndexedDB } from "@/lib/storage";
 import { cleanMysticContent, safeParseAIJSON } from "@/lib/utils";
@@ -67,7 +67,7 @@ export function SoulView() {
 
       let fullOutput = "";
       try {
-        for await (const chunk of stream(prompt, AKASHA_PERSONA)) {
+        for await (const chunk of stream(prompt, PERSONA.akasha)) {
           fullOutput += chunk;
         }
         const data = safeParseAIJSON(fullOutput, { tips: [] });

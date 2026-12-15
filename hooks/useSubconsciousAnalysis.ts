@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
+import { PERSONA } from '@/lib/persona-ids';
 import { useAIStream } from '@/hooks/useAIStream';
-import { AKASHA_PERSONA } from '@/lib/ai';
 import { useJourney } from '@/hooks/useJourney';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { getSubconsciousPrompt } from '@/lib/prompts';
@@ -25,7 +25,7 @@ export function useSubconsciousAnalysis() {
     let fullResponse = "";
     setMessages([{ role: 'model', content: "" }]);
 
-    for await (const chunk of stream(prompt, AKASHA_PERSONA)) {
+    for await (const chunk of stream(prompt, PERSONA.akasha)) {
       fullResponse += chunk;
       setMessages([{ role: 'model', content: fullResponse }]);
     }

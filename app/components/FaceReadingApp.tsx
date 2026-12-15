@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { PERSONA } from '@/lib/persona-ids';
 import { motion, AnimatePresence } from "motion/react";
 import { Sparkles, Upload, X, Eye, Hand, Camera, Send, Download } from "lucide-react";
 import MysticMarkdown from "./MysticMarkdown";
@@ -9,7 +10,6 @@ import { useJourney } from "@/hooks/useJourney";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { usePosterGenerator } from "@/hooks/usePosterGenerator";
 import { useAIStream } from "@/hooks/useAIStream";
-import { FACE_READING_PERSONA } from "@/lib/ai";
 import { getFaceReadingPrompt } from "@/lib/prompts";
 import Image from "next/image";
 
@@ -79,7 +79,7 @@ export default function FaceReadingApp({
       let fullResponse = "";
       setMessages([{ role: 'model', content: "" }]);
       
-      const systemInstruction = FACE_READING_PERSONA;
+      const persona = PERSONA.faceReading;
       
       const parts = [
         {
@@ -91,7 +91,7 @@ export default function FaceReadingApp({
         { text: prompt },
       ];
 
-      for await (const chunk of stream(parts, systemInstruction)) {
+      for await (const chunk of stream(parts, persona)) {
         fullResponse += chunk;
         setMessages([{ role: 'model', content: fullResponse }]);
       }
@@ -129,14 +129,14 @@ export default function FaceReadingApp({
 
     try {
       let fullResponse = "";
-      const systemInstruction = FACE_READING_PERSONA;
+      const persona = PERSONA.faceReading;
       
       const history = newMessages.map(m => ({
         role: m.role,
         parts: [{ text: m.content }]
       }));
 
-      for await (const chunk of stream(history, systemInstruction)) {
+      for await (const chunk of stream(history, persona)) {
         fullResponse += chunk;
         setMessages([...newMessages, { role: 'model', content: fullResponse }]);
       }

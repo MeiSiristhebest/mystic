@@ -1,5 +1,6 @@
 "use client";
 
+import { PERSONA } from '@/lib/persona-ids';
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { safeParseAIJSON } from "@/lib/utils";
@@ -26,7 +27,6 @@ import { AstrologyService } from "@/lib/services/astrologyService";
 
 import BreathingLoading from "./BreathingLoading";
 import MysticMarkdown from "./MysticMarkdown";
-import { DISCOVERY_PERSONA } from "@/lib/ai";
 import { getDiscoveryPrompt } from "@/lib/prompts";
 
 const ENNEAGRAM_TEST = [
@@ -160,7 +160,7 @@ export default function DiscoveryView({ onComplete }: { onComplete?: () => void 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: promptText,
-          persona: "discovery-inline",
+          persona: PERSONA.discoveryInline,
           config: { responseMimeType: "application/json" }
         }),
         signal: abortControllerRef.current.signal

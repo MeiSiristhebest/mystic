@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { PERSONA } from '@/lib/persona-ids';
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import { X, Sparkles, Compass, Download, Maximize2, Minimize2 } from "lucide-react";
 import { CardFrame } from "./Visuals";
 import ReactMarkdown from "react-markdown";
-import { generateContentStream, AKASHA_PERSONA } from "@/lib/ai";
+import { generateContentStream } from "@/lib/ai";
 import { AssociationBubble } from "../AssociationBubble";
 import { usePosterGenerator } from "@/hooks/usePosterGenerator";
 import { safeParseAIJSON } from "@/lib/utils";
@@ -372,7 +373,7 @@ export function CardMeaningModal({ isOpen, onClose, card, cache, setCache }: Car
 ### 🌟 破局指引与学者寄语
 （给出 3-4 条极具实操性的能量调和与行动建议，最后以一段温暖、宽容且赋能的“学者寄语”收尾）
 </output_format>`;
-          for await (const chunk of generateContentStream(prompt, AKASHA_PERSONA, controller.signal)) {
+          for await (const chunk of generateContentStream(prompt, PERSONA.akasha, controller.signal)) {
             if (!isSubscribed) return;
             full += chunk;
             setDeepMeaning(full);

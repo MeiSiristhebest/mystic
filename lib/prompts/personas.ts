@@ -85,7 +85,7 @@ ${toneGuidance}
 </system>`;
 };
 
-export const AKASHA_PERSONA = getAkashaPersona('grounded');
+// The Akasha persona text is built per tone in the server registry (lib/prompts/persona-registry.ts).
 
 
 export const ORCHESTRATOR_PERSONA = `<system>

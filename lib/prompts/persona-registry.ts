@@ -1,12 +1,10 @@
 /**
- * Server-side persona registry.
+ * Server-side persona registry. Maps each persona id (see lib/persona-ids.ts) to its system text.
  *
- * Clients never send prompt text to /api/ai. They send a persona id from this
- * registry (and, for the Akasha persona only, a tone). The server resolves the id
- * to text, so a caller cannot replace the system prompt or inject its own instructions.
+ * Clients send a persona id. The server resolves the id to text here, so a caller cannot
+ * replace the instructions. Only this file (and the prompt files it imports) contain the text.
  */
 import {
-  AKASHA_PERSONA,
   DISCOVERY_PERSONA,
   COLLECTIVE_MIRROR_PERSONA,
   FACE_READING_PERSONA,
@@ -21,39 +19,41 @@ import {
   type OracleTone,
 } from "./personas";
 import { NIHAIXIA_PERSONA } from "./nihaixia";
+import { PERSONA, type PersonaId } from "../persona-ids";
+
+export type { PersonaId } from "../persona-ids";
 
 /** Used by the Tarot "auto-match" action. Output is strict JSON, so this text must not change silently. */
 export const TAROT_MATCHER_PERSONA = "你是一位精准的塔罗匹配师，只输出合法JSON。";
 
-/** Used by the Discovery view. Its text is intentionally short, kept as a registered constant. */
-export const DISCOVERY_INLINE_PERSONA =
-  "你是一位深层心理学专家、荣格分析师及神秘学导师。";
+/** Used by the Discovery view. Its text is intentionally short. */
+export const DISCOVERY_INLINE_PERSONA = "你是一位深层心理学专家、荣格分析师及神秘学导师。";
 
 export const ORACLE_TONES: readonly OracleTone[] = ["grounded", "classical", "poetic", "direct"];
 
-const REGISTRY = {
-  "akasha:grounded": getAkashaPersona("grounded"),
-  "akasha:classical": getAkashaPersona("classical"),
-  "akasha:poetic": getAkashaPersona("poetic"),
-  "akasha:direct": getAkashaPersona("direct"),
-  socratic: SOCRATIC_PERSONA,
-  orchestrator: ORCHESTRATOR_PERSONA,
-  "shadow-work": SHADOW_WORK_PERSONA,
-  "subconscious-dream": SUBCONSCIOUS_DREAM_PERSONA,
-  "subconscious-fool": SUBCONSCIOUS_FOOL_PERSONA,
-  synastry: SYNASTRY_PERSONA,
-  "time-wisdom": TIME_WISDOM_PERSONA,
-  "collective-mirror": COLLECTIVE_MIRROR_PERSONA,
-  "face-reading": FACE_READING_PERSONA,
-  discovery: DISCOVERY_PERSONA,
-  "discovery-inline": DISCOVERY_INLINE_PERSONA,
-  nihaixia: NIHAIXIA_PERSONA,
-  "tarot-matcher": TAROT_MATCHER_PERSONA,
-} as const satisfies Record<string, string>;
+// Typed as Record<PersonaId, string>: TypeScript fails the build if an id has no text.
+// It does not catch a text that is missing from this map, so new personas must be added here by hand.
+const REGISTRY: Record<PersonaId, string> = {
+  [PERSONA.akasha]: getAkashaPersona("grounded"),
+  [PERSONA.akashaClassical]: getAkashaPersona("classical"),
+  [PERSONA.akashaPoetic]: getAkashaPersona("poetic"),
+  [PERSONA.akashaDirect]: getAkashaPersona("direct"),
+  [PERSONA.socratic]: SOCRATIC_PERSONA,
+  [PERSONA.orchestrator]: ORCHESTRATOR_PERSONA,
+  [PERSONA.shadowWork]: SHADOW_WORK_PERSONA,
+  [PERSONA.subconsciousDream]: SUBCONSCIOUS_DREAM_PERSONA,
+  [PERSONA.subconsciousFool]: SUBCONSCIOUS_FOOL_PERSONA,
+  [PERSONA.synastry]: SYNASTRY_PERSONA,
+  [PERSONA.timeWisdom]: TIME_WISDOM_PERSONA,
+  [PERSONA.collectiveMirror]: COLLECTIVE_MIRROR_PERSONA,
+  [PERSONA.faceReading]: FACE_READING_PERSONA,
+  [PERSONA.discovery]: DISCOVERY_PERSONA,
+  [PERSONA.discoveryInline]: DISCOVERY_INLINE_PERSONA,
+  [PERSONA.nihaixia]: NIHAIXIA_PERSONA,
+  [PERSONA.tarotMatcher]: TAROT_MATCHER_PERSONA,
+};
 
-export type PersonaId = keyof typeof REGISTRY;
-
-export const DEFAULT_PERSONA_ID: PersonaId = "akasha:grounded";
+export const DEFAULT_PERSONA_ID: PersonaId = PERSONA.akasha;
 
 export function isPersonaId(value: unknown): value is PersonaId {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(REGISTRY, value);
@@ -64,8 +64,7 @@ export function personaText(id: unknown): string {
   return isPersonaId(id) ? REGISTRY[id] : REGISTRY[DEFAULT_PERSONA_ID];
 }
 
-// Reverse lookup used by the browser client to turn a persona text into its id.
-// Built once from the same constants, so the two sides cannot drift apart.
+// Reverse lookup, used only on the server for legacy clients that still send the text.
 const TEXT_TO_ID = new Map<string, PersonaId>();
 for (const id of Object.keys(REGISTRY) as PersonaId[]) {
   TEXT_TO_ID.set(REGISTRY[id], id);

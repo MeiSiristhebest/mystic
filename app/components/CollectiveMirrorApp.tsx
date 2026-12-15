@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { PERSONA } from '@/lib/persona-ids';
 import { motion, AnimatePresence } from "motion/react";
 import { Sparkles, Send, X, Users, Globe, Zap, MessageSquare, Heart, Shield, Download } from "lucide-react";
 import MysticMarkdown from "./MysticMarkdown";
@@ -9,7 +10,6 @@ import { useJourney } from "@/hooks/useJourney";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useAIStream } from "@/hooks/useAIStream";
 import { usePosterGenerator } from "@/hooks/usePosterGenerator";
-import { COLLECTIVE_MIRROR_PERSONA } from "@/lib/ai";
 import { getCollectiveMirrorPrompt } from "@/lib/prompts";
 
 export default function CollectiveMirrorApp({ onReadingChange }: { onReadingChange?: (reading: boolean) => void }) {
@@ -57,9 +57,9 @@ export default function CollectiveMirrorApp({ onReadingChange }: { onReadingChan
       let fullResponse = "";
       setMessages([{ role: 'model', content: "" }]);
       
-      const systemInstruction = COLLECTIVE_MIRROR_PERSONA;
+      const persona = PERSONA.collectiveMirror;
       
-      for await (const chunk of stream(prompt, systemInstruction)) {
+      for await (const chunk of stream(prompt, persona)) {
         fullResponse += chunk;
         setMessages([{ role: 'model', content: fullResponse }]);
       }
@@ -94,14 +94,14 @@ export default function CollectiveMirrorApp({ onReadingChange }: { onReadingChan
 
     try {
       let fullResponse = "";
-      const systemInstruction = COLLECTIVE_MIRROR_PERSONA;
+      const persona = PERSONA.collectiveMirror;
       
       const history = newMessages.map(m => ({
         role: m.role,
         parts: [{ text: m.content }]
       }));
 
-      for await (const chunk of stream(history, systemInstruction)) {
+      for await (const chunk of stream(history, persona)) {
         fullResponse += chunk;
         setMessages([...newMessages, { role: 'model', content: fullResponse }]);
       }
