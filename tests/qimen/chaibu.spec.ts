@@ -1,0 +1,122 @@
+import { computeQimenChart } from "../../lib/qimen/engine";
+import { QiMenService } from "../../lib/services/qimenService";
+import { Solar } from "lunar-javascript";
+import qimenBookCases from "../fixtures/qimen-book-cases.json";
+
+type Dt = { year: number; month: number; day: number; hour: number; minute: number };
+
+export function testQimenSuite() {
+  console.log("▶ [TEST SUITE] Qi Men Dun Jia, 拆补法 (book cases, invariants, 23:00 day rule)");
+
+  let passed = 0;
+  let failed = 0;
+  const check = (name: string, ok: boolean, detail = "") => {
+    if (ok) {
+      console.log(`  ✓ ${name}`);
+      passed++;
+    } else {
+      console.error(`  ✗ ${name} ${detail}`);
+      failed++;
+    }
+  };
+
+  // ── 1. 书中案例：局数、阴阳遁、值符、值使 ───────────────────────────────
+  let bookOk = 0;
+  const bookBad: string[] = [];
+  for (const c of qimenBookCases.cases) {
+    const ch = computeQimenChart(c.datetime as Dt);
+    const good =
+      ch.dun === c.dunType &&
+      ch.ju === c.juNumber &&
+      (!("zhiFu" in c) || ch.zhiFu === (c as any).zhiFu) &&
+      (!("zhiShi" in c) || ch.zhiShi === (c as any).zhiShi);
+    if (good) bookOk++;
+    else bookBad.push(`${c.id}: got ${ch.dun}${ch.ju} ${ch.zhiFu}/${ch.zhiShi}`);
+  }
+  check(
+    `book cases ${bookOk}/${qimenBookCases.cases.length} match (dun, ju, 值符, 值使)`,
+    bookBad.length === 0,
+    bookBad.join("; "),
+  );
+
+  // ── 2. 每个盘面的结构不变量（2026 全年整点） ─────────────────────────────
+  let structOk = true;
+  let hourPillarOk = true;
+  let firstStructBad = "";
+  let firstHourBad = "";
+    for (let d = 0; d < 365; d++) {
+    for (let h = 0; h < 24; h++) {
+      const s = Solar.fromYmdHms(2026, 1, 1, h, 30, 0).nextDay(d);
+      const dt = { year: s.getYear(), month: s.getMonth(), day: s.getDay(), hour: h, minute: 30 };
+      const ch = computeQimenChart(dt);
+      const palaces = ch.palaces;
+      const diSet = new Set(palaces.map((p) => p.diGan));
+      const gates = palaces.filter((p) => p.gate).map((p) => p.gate);
+      const deities = palaces.filter((p) => p.deity).map((p) => p.deity);
+      const stars = palaces.map((p) => p.star);
+      const ok =
+        palaces.length === 9 &&
+        diSet.size === 9 &&
+        new Set(gates).size === 8 &&
+        gates.length === 8 &&
+        new Set(deities).size === 8 &&
+        new Set(stars).size === 9 &&
+        // 旬空为两个地支；戌亥同属乾六宫，故空宫为 1 或 2 个
+        [1, 2].includes(palaces.filter((p) => p.empty).length) &&
+        ch.palaces[4].gate === null;
+      if (!ok && structOk) {
+        structOk = false;
+        firstStructBad = `${s.toYmd()} ${h}:30`;
+      }
+
+      // 时柱与历法时柱一致（五鼠遁，晚子时）
+      const lunarHour = s.getLunar();
+      const hourFromLunar = lunarHour.getTimeGan() + lunarHour.getTimeZhi();
+      if (ch.hourPillar !== hourFromLunar && hourPillarOk) {
+        hourPillarOk = false;
+        firstHourBad = `${s.toYmd()} ${h}:30 ours=${ch.hourPillar} lunar=${hourFromLunar}`;
+      }
+    }
+  }
+  check("every 2026 hourly chart has 9 palaces, 9 distinct 地盘 stems, 8 gates, 8 deities, 9 stars, 1-2 empty", structOk, firstStructBad);
+  check("hour pillar matches calendar hour pillar for all 2026 hours", hourPillarOk, firstHourBad);
+
+  // ── 3. 23:00 换日：晚子时，日柱取次日 ───────────────────────────────────
+  const at2259 = computeQimenChart({ year: 2026, month: 1, day: 3, hour: 22, minute: 59 });
+  const at2300 = computeQimenChart({ year: 2026, month: 1, day: 3, hour: 23, minute: 0 });
+  check(
+    "23:00 starts the next day pillar (22:59 丁丑, 23:00 戊寅)",
+    at2259.dayPillar === "丁丑" && at2300.dayPillar === "戊寅",
+    `got ${at2259.dayPillar} / ${at2300.dayPillar}`,
+  );
+
+  // ── 4. 旬空：戌属乾六宫 ─────────────────────────────────────────────────
+  let wuCount = 0;
+  let wuBad = "";
+  for (let d = 0; d < 365; d++) {
+    for (let h = 0; h < 24; h++) {
+      const s = Solar.fromYmdHms(2026, 1, 1, h, 30, 0).nextDay(d);
+      const ch = computeQimenChart({ year: s.getYear(), month: s.getMonth(), day: s.getDay(), hour: h, minute: 30 });
+      if (ch.kong.includes("戌")) {
+        wuCount++;
+        if (!ch.palaces[5].empty && !wuBad) wuBad = `${s.toYmd()} ${h}:30`;
+      }
+    }
+  }
+  check(
+    `when 戌 is empty (${wuCount} hours in 2026), 乾六宫 is marked empty`,
+    wuCount > 0 && wuBad === "",
+    wuBad,
+  );
+
+  // ── 5. 服务层：北京时间起局 ─────────────────────────────────────────────
+  // UTC 15:00 = 北京时间 2026-01-03 23:00，按晚子时换日取次日戊寅
+  const svc = QiMenService.getQiMen(new Date("2026-01-03T15:00:00Z"));
+  check(
+    "QiMenService uses Beijing time (UTC 15:00 = 23:00 Beijing, day 戊寅)",
+    svc.chart.solar.hour === 23 && svc.chart.dayPillar === "戊寅" && svc.baZi.length === 4,
+    `hour=${svc.chart.solar.hour} day=${svc.chart.dayPillar} baZi=${svc.baZi.join(" ")}`,
+  );
+
+  return { passed, failed };
+}

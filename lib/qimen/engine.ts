@@ -1,0 +1,218 @@
+/**
+ * 奇门遁甲排盘引擎（拆补法定局、时家转盘）。
+ *
+ * 规则约定（与张志春《神奇之门》拆补法一致，由书中案例校验）：
+ * - 日柱用历法的「精确日柱」，即晚子时（23:00）即换次日。
+ * - 定局：取日的符头（甲或己日），符头地支决定上 / 中 / 下元；
+ *   节气取当前时刻所处的节（节，不计中气）。
+ * - 地盘：三奇六仪按局数在九宫排布；阳遁顺排，阴遁逆排。
+ * - 天盘：值符星带着地盘干转到时干所在宫，其余星随之转动。
+ * - 人盘：值使门由旬首六仪宫按时干数移动，其余八门沿环排布。
+ * - 神盘：八神从值符落宫起，阳遁顺排，阴遁逆排。
+ */
+
+import { Solar } from "lunar-javascript";
+import {
+  BRANCH_PALACE,
+  DEITY_YANG,
+  DEITY_YIN,
+  DI_ZHI,
+  GATE_CYCLE,
+  GATE_HOME,
+  JIA_DUN,
+  JU_TABLE,
+  PALACE_NAME,
+  RING,
+  SAN_QI_LIU_YI,
+  STAR_HOME,
+  TIAN_GAN,
+  XUN,
+  type DiZhi,
+  type Dun,
+  type PalaceNo,
+  type Yuan,
+} from "./tables";
+
+export interface QimenPalace {
+  palace: PalaceNo;
+  name: string;
+  /** 地盘干 */
+  diGan: string;
+  /** 天盘干 */
+  tianGan: string;
+  /** 本宫天盘九星（中五宫为天禽的寄位标记，不代表实际落宫） */
+  star: string;
+  /** 寄宫的天禽（天禽随天芮，落在天芮所在宫） */
+  lodgedStar: string | null;
+  /** 八门（中五宫无门） */
+  gate: string | null;
+  /** 八神 */
+  deity: string;
+  /** 是否旬空 */
+  empty: boolean;
+}
+
+export interface QimenChart {
+  /** 公历时间（北京时间，与输入一致） */
+  solar: { year: number; month: number; day: number; hour: number; minute: number };
+  dun: Dun;
+  yuan: Yuan;
+  ju: number;
+  /** 当前节（拆补法定局所用的节） */
+  jie: string;
+  yearPillar: string;
+  monthPillar: string;
+  dayPillar: string;
+  hourPillar: string;
+  xunShou: string;
+  zhiFu: string;
+  zhiShi: string;
+  kong: [DiZhi, DiZhi];
+  palaces: QimenPalace[];
+}
+
+export interface QimenInput {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}
+
+const YUAN_NAMES: Yuan[] = ["上元", "中元", "下元"];
+
+/** 符头地支 → 元：子午卯酉上元，寅申巳亥中元，辰戌丑未下元。 */
+function yuanOfFuTou(zhi: DiZhi): number {
+  if (["子", "午", "卯", "酉"].includes(zhi)) return 0;
+  if (["寅", "申", "巳", "亥"].includes(zhi)) return 1;
+  return 2;
+}
+
+/** 洛书宫位对应的 1-9 顺序与环位（中五宫按寄宫坤二处理）。 */
+const onRing = (p: PalaceNo): PalaceNo => (p === 5 ? 2 : p);
+
+export function computeQimenChart(input: QimenInput): QimenChart {
+  const { year, month, day, hour, minute } = input;
+  const solar = Solar.fromYmdHms(year, month, day, hour, minute, 0);
+  const lunar = solar.getLunar();
+
+  // 1. 日柱（精确，晚子时换日）与符头
+  const dayGan = lunar.getDayGanExact();
+  const dayZhi = lunar.getDayZhiExact() as DiZhi;
+  const dayGanIdx = TIAN_GAN.indexOf(dayGan as (typeof TIAN_GAN)[number]);
+  const dayZhiIdx = DI_ZHI.indexOf(dayZhi);
+  const fuTouZhi = DI_ZHI[(dayZhiIdx - (dayGanIdx % 5) + 12) % 12];
+
+  // 2. 节与局数（拆补法）
+  const jie = lunar.getPrevJieQi(true).getName();
+  const entry = JU_TABLE[jie];
+  if (!entry) throw new Error(`节气 ${jie} 无局数`);
+  const yuanIdx = yuanOfFuTou(fuTouZhi);
+  const yuan = YUAN_NAMES[yuanIdx];
+  const ju = entry.ju[yuanIdx];
+  const dun = entry.dun;
+
+  // 3. 时柱（五鼠遁，由精确日干推出）与旬首
+  const hourZhiIdx = Math.floor(((hour + 1) % 24) / 2);
+  const hourGanIdx = (((dayGanIdx % 5) * 2) + hourZhiIdx) % 10;
+  const hourGan = TIAN_GAN[hourGanIdx];
+  const hourZhi = DI_ZHI[hourZhiIdx];
+  const xunZhi = DI_ZHI[(hourZhiIdx - hourGanIdx + 12) % 12];
+  const xunShou = `甲${xunZhi}`;
+  const xun = XUN[xunShou];
+
+  // 4. 地盘：三奇六仪，阳遁顺排、阴遁逆排
+  const order: PalaceNo[] = dun === "阳遁" ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [9, 8, 7, 6, 5, 4, 3, 2, 1];
+  const start = order.indexOf(ju as PalaceNo);
+  const diGan = {} as Record<PalaceNo, string>;
+  for (let i = 0; i < 9; i++) diGan[order[(start + i) % 9]] = SAN_QI_LIU_YI[i];
+
+  const palaceOf = (gan: string): PalaceNo => {
+    const hit = ([1, 2, 3, 4, 5, 6, 7, 8, 9] as PalaceNo[]).find((p) => diGan[p] === gan);
+    if (hit === undefined) throw new Error(`地盘无 ${gan}`);
+    return hit;
+  };
+
+  // 5. 值符、值使（由旬首六仪所在宫决定）
+  const yiPalace = palaceOf(xun.liuYi);
+  const zhiFu = Object.keys(STAR_HOME).find((s) => STAR_HOME[s] === yiPalace) as string;
+  const zhiShi = Object.keys(GATE_HOME).find((g) => GATE_HOME[g] === onRing(yiPalace)) as string;
+
+  // 6. 时干落宫（值符转到这里）
+  const shiGan = hourGan === "甲" ? JIA_DUN[`甲${hourZhi}`] : hourGan;
+  const shiPalace = palaceOf(shiGan);
+
+  // 7. 天盘：值符星带着地盘干转到时干宫，其余星、天盘干随之转动
+  const fromIdx = RING.indexOf(onRing(yiPalace));
+  const toIdx = RING.indexOf(onRing(shiPalace));
+  const steps = (toIdx - fromIdx + 8) % 8;
+  const tianGan = {} as Record<PalaceNo, string>;
+  const star = {} as Record<PalaceNo, string>;
+  for (let i = 0; i < 8; i++) {
+    const fromP = RING[i];
+    const toP = RING[(i + steps) % 8];
+    tianGan[toP] = diGan[fromP];
+    star[toP] = Object.keys(STAR_HOME).find((s) => STAR_HOME[s] === fromP) as string;
+  }
+  // 天禽寄坤二，随天芮转；中五宫的天禽仅为惯例标注
+  const qinPalace = RING[(RING.indexOf(2) + steps) % 8];
+  tianGan[5] = diGan[5];
+
+  // 8. 人盘：值使门从旬首六仪宫按时干数移动（甲不动），其余门沿环排布
+  const dir = dun === "阳遁" ? 1 : -1;
+  const gateStart = ((yiPalace - 1 + hourGanIdx * dir) % 9 + 9) % 9 + 1;
+  const gateTarget = onRing(gateStart as PalaceNo);
+  const gateStartIdx = RING.indexOf(gateTarget);
+  const zhiShiCycle = GATE_CYCLE.indexOf(zhiShi as (typeof GATE_CYCLE)[number]);
+  const gate = {} as Record<PalaceNo, string>;
+  for (let i = 0; i < 8; i++) {
+    const ringIdx = (((gateStartIdx + i * dir) % 8) + 8) % 8;
+    gate[RING[ringIdx]] = GATE_CYCLE[(zhiShiCycle + i) % 8];
+  }
+
+  // 9. 神盘：八神从值符（时干）落宫起，阳遁顺排、阴遁逆排
+  const deities = dun === "阳遁" ? DEITY_YANG : DEITY_YIN;
+  const deityStart = RING.indexOf(onRing(shiPalace));
+  const deity = {} as Record<PalaceNo, string>;
+  for (let i = 0; i < 8; i++) {
+    const ringIdx = (((deityStart + i * dir) % 8) + 8) % 8;
+    deity[RING[ringIdx]] = deities[i];
+  }
+
+  // 10. 旬空
+  const emptyPalaces = new Set<PalaceNo>(xun.kong.map((z) => BRANCH_PALACE[z]));
+
+  // 11. 组装
+  const palaces: QimenPalace[] = ([1, 2, 3, 4, 5, 6, 7, 8, 9] as PalaceNo[]).map((p) => {
+    const isCenter = p === 5;
+    const starName = isCenter ? "天禽" : star[p];
+    return {
+      palace: p,
+      name: PALACE_NAME[p],
+      diGan: diGan[p],
+      tianGan: tianGan[p] ?? diGan[p],
+      star: starName,
+      lodgedStar: !isCenter && p === qinPalace ? "天禽" : null,
+      gate: isCenter ? null : gate[p],
+      deity: deity[p] ?? "",
+      empty: emptyPalaces.has(p),
+    };
+  });
+
+  return {
+    solar: { year, month, day, hour, minute },
+    dun,
+    yuan,
+    ju,
+    jie,
+    yearPillar: lunar.getYearInGanZhiExact(),
+    monthPillar: lunar.getMonthInGanZhiExact(),
+    dayPillar: lunar.getDayInGanZhiExact(),
+    hourPillar: `${hourGan}${hourZhi}`,
+    xunShou,
+    zhiFu,
+    zhiShi,
+    kong: xun.kong,
+    palaces,
+  };
+}

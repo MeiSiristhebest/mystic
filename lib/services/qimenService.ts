@@ -1,26 +1,49 @@
-import { Lunar } from "lunar-javascript";
+import { computeQimenChart, type QimenChart } from "@/lib/qimen/engine";
 
 export interface QiMenResult {
+  /** 当前节气（拆补法所用的节） */
   jieQi: string;
+  /** 四柱（年 月 日 时）：年按立春、月按节、日按晚子时换日 */
   baZi: string[];
+  /** 是否白昼（北京时间 06:00–18:00） */
   isDaylight: boolean;
+  /** 完整盘面 */
+  chart: QimenChart;
+}
+
+/** 取北京时间的年月日时分（奇门以北京时间起局，与服务器所在时区无关）。 */
+function beijingParts(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return {
+    year: get("year"),
+    month: get("month"),
+    day: get("day"),
+    hour: get("hour"),
+    minute: get("minute"),
+  };
 }
 
 export class QiMenService {
   /**
-   * Calculate Qi Men Dun Jia time chart.
+   * 拆补法奇门遁甲排盘（时家、转盘），以北京时间起局。
    */
   static getQiMen(date: Date): QiMenResult {
-    const lunar = Lunar.fromDate(date);
+    const t = beijingParts(date);
+    const chart = computeQimenChart(t);
     return {
-      jieQi: lunar.getJieQi(),
-      baZi: [
-        lunar.getYearInGanZhi(),
-        lunar.getMonthInChinese(),
-        lunar.getDayInChinese(),
-        lunar.getTimeZhi()
-      ],
-      isDaylight: date.getHours() >= 6 && date.getHours() < 18,
+      jieQi: chart.jie,
+      baZi: [chart.yearPillar, chart.monthPillar, chart.dayPillar, chart.hourPillar],
+      isDaylight: t.hour >= 6 && t.hour < 18,
+      chart,
     };
   }
 }

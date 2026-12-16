@@ -7,10 +7,30 @@ export interface IChingPromptData {
   data: any;
 }
 
+/** 把拆补法盘面渲染成提示词用的文本，每宫一行。 */
+export const renderQimenChart = (chart: any): string => {
+  if (!chart || !Array.isArray(chart.palaces)) return '';
+  const head = `${chart.dun}${chart.ju}局（${chart.yuan}，${chart.jie}）｜值符 ${chart.zhiFu}｜值使 ${chart.zhiShi}｜旬首 ${chart.xunShou}｜旬空 ${(chart.kong || []).join('')}`;
+  const rows = chart.palaces.map((p: any) => {
+    const parts = [
+      `${p.name}${p.palace}宫`,
+      `地盘${p.diGan}`,
+      `天盘${p.tianGan}`,
+      `星${p.star}${p.lodgedStar ? `(寄${p.lodgedStar})` : ''}`,
+      p.gate ? `门${p.gate}` : '',
+      p.deity ? `神${p.deity}` : '',
+      p.empty ? '旬空' : '',
+    ].filter(Boolean);
+    return `  ${parts.join('，')}`;
+  });
+  return [head, ...rows].join('\n');
+};
+
 export const getIChingPrompt = ({ type, question, profileContext, data }: IChingPromptData) => {
   const sanitizedQuestion = question || '无具体求问事项，请推演近期整体运程与天地气数';
   
   if (type === 'qimen') {
+    const chartText = renderQimenChart(data?.chart);
     return `
 <instruction>这是一次极其严谨的奇门遁甲（时家奇门）时空排盘与推演。请精细端详提供的节气、干支与落宫数据，进行多维断算。</instruction>
 <divination_context>
@@ -18,6 +38,7 @@ export const getIChingPrompt = ({ type, question, profileContext, data }: IChing
   <time>${new Date().toLocaleString('zh-CN')}</time>
   <jie_qi>${data?.jieQi || '当令节气'}</jie_qi>
   <ba_zi>${data?.baZi?.join(' ') || '当前四柱'}</ba_zi>
+  <chart>${chartText || '盘面数据缺失，请据时间与节气推演'}</chart>
 </divination_context>
 <user_profile>${profileContext}</user_profile>
 <user_question>${sanitizedQuestion}</user_question>
