@@ -12,6 +12,8 @@
  */
 
 import { Solar } from "lunar-javascript";
+import { riJiaJu } from "./rijia";
+import { gzIndexOf, zhiRunJu } from "./zhirun";
 import {
   BRANCH_PALACE,
   DEITY_YANG,
@@ -58,8 +60,11 @@ export interface QimenChart {
   dun: Dun;
   yuan: Yuan;
   ju: number;
-  /** 当前节（拆补法定局所用的节） */
+  /** 定局所用的节气（拆补法为当前节气；置闰法可能为前后相邻节气） */
   jie: string;
+  /** 定局方法与家（时家 / 日家）。 */
+  method: DingJuMethod;
+  jia: JiaType;
   yearPillar: string;
   monthPillar: string;
   dayPillar: string;
@@ -69,6 +74,16 @@ export interface QimenChart {
   zhiShi: string;
   kong: [DiZhi, DiZhi];
   palaces: QimenPalace[];
+}
+
+export type DingJuMethod = "拆补" | "置闰";
+export type JiaType = "时" | "日";
+
+export interface QimenOptions {
+  /** 定局方法，默认拆补法 */
+  method?: DingJuMethod;
+  /** 以时柱还是日柱排盘（时家 / 日家），默认时家 */
+  jia?: JiaType;
 }
 
 export interface QimenInput {
@@ -92,34 +107,67 @@ function yuanOfFuTou(zhi: DiZhi): number {
 /** 洛书宫位对应的 1-9 顺序与环位（中五宫按寄宫坤二处理）。 */
 const onRing = (p: PalaceNo): PalaceNo => (p === 5 ? 2 : p);
 
-export function computeQimenChart(input: QimenInput): QimenChart {
+export function computeQimenChart(input: QimenInput, options: QimenOptions = {}): QimenChart {
   const { year, month, day, hour, minute } = input;
   const second = input.second ?? 0;
+  const method: DingJuMethod = options.method ?? "拆补";
+  const jia: JiaType = options.jia ?? "时";
   const solar = Solar.fromYmdHms(year, month, day, hour, minute, second);
   const lunar = solar.getLunar();
 
-  // 1. 日柱（精确，晚子时换日）与符头
+  // 1. 日柱（精确，晚子时换日）
   const dayGan = lunar.getDayGanExact();
   const dayZhi = lunar.getDayZhiExact() as DiZhi;
   const dayGanIdx = TIAN_GAN.indexOf(dayGan as (typeof TIAN_GAN)[number]);
   const dayZhiIdx = DI_ZHI.indexOf(dayZhi);
-  const fuTouZhi = DI_ZHI[(dayZhiIdx - (dayGanIdx % 5) + 12) % 12];
 
-  // 2. 节与局数（拆补法）
-  const jie = lunar.getPrevJieQi(true).getName();
-  const entry = JU_TABLE[jie];
-  if (!entry) throw new Error(`节气 ${jie} 无局数`);
-  const yuanIdx = yuanOfFuTou(fuTouZhi);
-  const yuan = YUAN_NAMES[yuanIdx];
-  const ju = entry.ju[yuanIdx];
-  const dun = entry.dun;
+  // 2. 定局：局数、阴阳遁、元
+  let dun: Dun;
+  let ju: number;
+  let yuan: Yuan;
+  let jie: string;
+  if (jia === "日") {
+    // 日家自成定局（冬至/夏至起算的六十甲子周期），不使用拆补 / 置闰的节气局数表
+    const r = riJiaJu(year, month, day);
+    dun = r.dun;
+    ju = r.ju;
+    yuan = r.yuan;
+    jie = lunar.getPrevJieQi(true).getName();
+  } else if (method === "拆补") {
+    // 符头（甲或己日）决定三元；节气取当前节气（含中气）
+    const fuTouZhi = DI_ZHI[(dayZhiIdx - (dayGanIdx % 5) + 12) % 12];
+    jie = lunar.getPrevJieQi(true).getName();
+    const entry = JU_TABLE[jie];
+    if (!entry) throw new Error(`节气 ${jie} 无局数`);
+    const yuanIdx = yuanOfFuTou(fuTouZhi);
+    yuan = YUAN_NAMES[yuanIdx];
+    ju = entry.ju[yuanIdx];
+    dun = entry.dun;
+  } else {
+    // 置闰（超神接气）：以节气交节日起算的天数判定
+    const prev = lunar.getPrevJieQi(true);
+    const prevSolar = prev.getSolar();
+    const msPerDay = 86400000;
+    const daysSince = Math.round(
+      (Date.UTC(year, month - 1, day) - Date.UTC(prevSolar.getYear(), prevSolar.getMonth() - 1, prevSolar.getDay())) /
+        msPerDay,
+    );
+    const r = zhiRunJu(prev.getName(), gzIndexOf(dayGan, dayZhi), Math.max(0, daysSince), lunar.getNextJieQi(true).getName());
+    dun = r.dun;
+    ju = r.ju;
+    yuan = r.yuan;
+    jie = r.effectiveTerm;
+  }
 
-  // 3. 时柱（五鼠遁，由精确日干推出）与旬首
+  // 3. 时柱（五鼠遁，由精确日干推出）。盘面按时家用时柱，按日家用日柱。
   const hourZhiIdx = Math.floor(((hour + 1) % 24) / 2);
   const hourGanIdx = (((dayGanIdx % 5) * 2) + hourZhiIdx) % 10;
   const hourGan = TIAN_GAN[hourGanIdx];
   const hourZhi = DI_ZHI[hourZhiIdx];
-  const xunZhi = DI_ZHI[(hourZhiIdx - hourGanIdx + 12) % 12];
+  const shiGanIdx = jia === "时" ? hourGanIdx : dayGanIdx;
+  const shiZhiIdx = jia === "时" ? hourZhiIdx : dayZhiIdx;
+  const shiZhi = DI_ZHI[shiZhiIdx];
+  const xunZhi = DI_ZHI[(shiZhiIdx - shiGanIdx + 12) % 12];
   const xunShou = `甲${xunZhi}`;
   const xun = XUN[xunShou];
 
@@ -141,7 +189,8 @@ export function computeQimenChart(input: QimenInput): QimenChart {
   const zhiShi = Object.keys(GATE_HOME).find((g) => GATE_HOME[g] === onRing(yiPalace)) as string;
 
   // 6. 时干落宫（值符转到这里）
-  const shiGan = hourGan === "甲" ? JIA_DUN[`甲${hourZhi}`] : hourGan;
+  const shiGanChar = TIAN_GAN[shiGanIdx];
+  const shiGan = shiGanChar === "甲" ? JIA_DUN[`甲${shiZhi}`] : shiGanChar;
   const shiPalace = palaceOf(shiGan);
 
   // 7. 天盘：值符星带着地盘干转到时干宫，其余星、天盘干随之转动
@@ -163,7 +212,7 @@ export function computeQimenChart(input: QimenInput): QimenChart {
   // 8. 人盘：值使门从旬首六仪宫按时干数移动（甲不动，阴遁逆数），其余门沿环顺时针排布
   // 值使落点：阳遁顺数、阴遁逆数（按洛书宫序，含中五宫）
   const dir = dun === "阳遁" ? 1 : -1;
-  const gateStart = ((yiPalace - 1 + hourGanIdx * dir) % 9 + 9) % 9 + 1;
+  const gateStart = ((yiPalace - 1 + shiGanIdx * dir) % 9 + 9) % 9 + 1;
   const gateStartIdx = RING.indexOf(onRing(gateStart as PalaceNo));
   // 转盘：八门环序固定为顺时针，不随阴阳遁反转；阴阳遁只影响值使落点与八神
   const zhiShiCycle = GATE_CYCLE.indexOf(zhiShi as (typeof GATE_CYCLE)[number]);
@@ -211,6 +260,8 @@ export function computeQimenChart(input: QimenInput): QimenChart {
     monthPillar: lunar.getMonthInGanZhiExact(),
     dayPillar: lunar.getDayInGanZhiExact(),
     hourPillar: `${hourGan}${hourZhi}`,
+    method,
+    jia,
     xunShou,
     zhiFu,
     zhiShi,
