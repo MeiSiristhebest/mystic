@@ -59,8 +59,9 @@ export function testQimenSuite() {
       if (at === s.zhiShiPalace) zsOk++; else landingBad.push(`${c.id} 值使 ${at}/${s.zhiShiPalace}`);
     }
   }
+  // szm-marriage-01 records no landing palaces in the book, so it is not counted.
   check(
-    `book 值符 landing ${zfOk}/${zfN}, 值使 landing ${zsOk}/${zsN} (center-convention case excluded)`,
+    `book 值符 landing ${zfOk}/${zfN}, 值使 landing ${zsOk}/${zsN} (cases that record palaces; szm-marriage-01 has none; szm-marriage-04 center convention excluded)`,
     landingBad.length === 0,
     landingBad.join("; "),
   );

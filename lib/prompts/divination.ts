@@ -1,3 +1,4 @@
+import { formatQimenTime, renderQimenChart } from '@/lib/qimen/render';
 import { PromptPipeline, createProfilePlugin, createEvidenceFirewallPlugin, createCanonicalEvidencePlugin } from './pipeline';
 
 export interface IChingPromptData {
@@ -6,32 +7,6 @@ export interface IChingPromptData {
   profileContext: string;
   data: any;
 }
-
-/** 把拆补法盘面渲染成提示词用的文本，每宫一行。 */
-export const formatQimenTime = (chart: any): string => {
-  const t = chart?.solar;
-  if (!t) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${t.year}-${pad(t.month)}-${pad(t.day)} ${pad(t.hour)}:${pad(t.minute)}:${pad(t.second ?? 0)}（北京时间）`;
-};
-
-export const renderQimenChart = (chart: any): string => {
-  if (!chart || !Array.isArray(chart.palaces)) return '';
-  const head = `起局时间 ${formatQimenTime(chart)}\n${chart.dun}${chart.ju}局（${chart.yuan}，${chart.jie}）｜值符 ${chart.zhiFu}｜值使 ${chart.zhiShi}｜旬首 ${chart.xunShou}｜旬空 ${(chart.kong || []).join('')}`;
-  const rows = chart.palaces.map((p: any) => {
-    const parts = [
-      `${p.name}${p.palace}宫`,
-      `地盘${p.diGan}`,
-      `天盘${p.tianGan}`,
-      `星${p.star}${p.lodgedStar ? `(寄${p.lodgedStar})` : ''}`,
-      p.gate ? `门${p.gate}` : '',
-      p.deity ? `神${p.deity}` : '',
-      p.empty ? '旬空' : '',
-    ].filter(Boolean);
-    return `  ${parts.join('，')}`;
-  });
-  return [head, ...rows].join('\n');
-};
 
 export const getIChingPrompt = ({ type, question, profileContext, data }: IChingPromptData) => {
   const sanitizedQuestion = question || '无具体求问事项，请推演近期整体运程与天地气数';
