@@ -1,4 +1,5 @@
 import { computeQimenChart } from "@/lib/qimen/engine";
+import { gzIndexOf, zhiRunJu } from "@/lib/qimen/zhirun";
 import { Solar } from "lunar-javascript";
 import qimenBookCases from "../fixtures/qimen-book-cases.json";
 import rijiaRef from "../fixtures/qimen-rijia-thundermeng.json";
@@ -8,7 +9,7 @@ type Dt = { year: number; month: number; day: number; hour: number; minute: numb
 /**
  * 置闰法与日家的测试。
  *
- * - 置闰：书中注明用置闰 / 超神的 5 个案例须全部吻合（局数、阴阳遁、值符、值使）。
+ * - 置闰：统宗 1718 闰奇链须全部吻合；神奇之门 5 个书例中 3 个吻合，2 个与统宗冲突（已知，见测试）。
  * - 日家：与 thundermeng/qimen（MIT）的日家结果对比。局、阴阳、元、值使门全部吻合；
  *   盘面（天盘干、地盘干、九星、八门、值符）在值符不落中五宫时吻合。
  *   阴遁八神的约定与 thundermeng 不同（我们用勾陈、朱雀；它用白虎、玄武），故阴遁八神不比较。
@@ -28,7 +29,59 @@ export function testQimenZhiRunRiJiaSuite() {
     }
   };
 
-  // ── 1. 置闰：书中超神 / 置闰案例 ─────────────────────────────────────────
+  // ── 1a. 置闰：《奇门遁甲统宗》卷一 康熙五十七年 闰奇链（必须全部吻合） ──────
+  // 以五月十六甲子为锚点（offset 0）。芒种交节 offset −7，夏至交节 offset +8（壬申）。
+  // 统宗原文：五月初一芒种上、初六中、十一下；十六甲子超神九日→芒种闰奇上，
+  // 二十一己巳闰奇中，二十六甲戌闰奇下，六月初一戊寅闰奇终，六月初二己卯夏至上。
+  const gzOf = (off: number) => (((gzIndexOf("甲", "子") + off) % 60) + 60) % 60;
+  const termAt = (off: number) => {
+    if (off < -7) return { term: "小满", prev: "谷雨", next: "芒种", daysSince: off + 22 };
+    if (off < 8) return { term: "芒种", prev: "小满", next: "夏至", daysSince: off + 7 };
+    return { term: "夏至", prev: "芒种", next: "小暑", daysSince: off - 8 };
+  };
+  const tongZong1718: Array<[number, string, string, number]> = [
+    // [offset, label, 阴阳遁, 局]
+    [-15, "五月初一 芒种上", "阳遁", 6],
+    [-10, "五月初六 芒种中", "阳遁", 3],
+    [-5, "五月十一 芒种下", "阳遁", 9],
+    [0, "五月十六甲子 闰奇上", "阳遁", 6],
+    [5, "五月二十一己巳 闰奇中", "阳遁", 3],
+    [10, "五月二十六甲戌 闰奇下", "阳遁", 9],
+    [14, "五月三十戊寅 闰奇终", "阳遁", 9],
+    [15, "六月初二己卯 夏至上", "阴遁", 9],
+  ];
+  const tzBad: string[] = [];
+  for (const [off, label, dun, ju] of tongZong1718) {
+    const t = termAt(off);
+    const r = zhiRunJu({
+      term: t.term,
+      prevTerm: t.prev,
+      nextTerm: t.next,
+      dayGzIndex: gzOf(off),
+      daysSinceTerm: t.daysSince,
+      daysPrevToTerm: 15,
+      daysTermToNext: 15,
+    });
+    if (r.dun !== dun || r.ju !== ju) tzBad.push(`${label}: got ${r.dun}${r.ju} want ${dun}${ju}`);
+  }
+  check(
+    `统宗 1718 闰奇链 (五月初一 → 六月初二) 8/8 局数吻合`,
+    tzBad.length === 0,
+    tzBad.join("; "),
+  );
+
+  // 闰后符头不重用（统宗“接气乃换正授”）：闰后的夏至占用 5/31 符头，小暑须从 6/15（符头 +15）起算。
+  const after = (off: number) => {
+    const t = termAt(off);
+    return zhiRunJu({ term: t.term, prevTerm: t.prev, nextTerm: t.next, dayGzIndex: gzOf(off), daysSinceTerm: t.daysSince, daysPrevToTerm: 15, daysTermToNext: 15 });
+  };
+  const jieOk = after(29).effectiveTerm === "夏至" && after(30).effectiveTerm === "小暑";
+  check("闰后符头不重用：6/14 仍为夏至，6/15 起为小暑", jieOk);
+
+  // ── 1b. 置闰：《神奇之门》超神 / 置闰书例 ─────────────────────────────────
+  // 统宗（超神 8 日于二至 → 置闰）与《神奇之门》（同为 8 日 → 超神）在冬至上有冲突：
+  // job-03、law-02 为冬至超神 8 日，统宗置闰，书例不置闰。其余 3 例必须吻合。
+  const KNOWN_TONGZONG_CONFLICT = new Set(["szm-job-03", "szm-law-02"]);
   const excluded = qimenBookCases.excluded as Array<{
     id: string;
     datetime: Dt;
@@ -38,6 +91,7 @@ export function testQimenZhiRunRiJiaSuite() {
     zhiShi?: string;
   }>;
   const zrBad: string[] = [];
+  const zrUnexpectedMatch: string[] = [];
   for (const c of excluded) {
     const ch = computeQimenChart(c.datetime, { method: "置闰" });
     const ok =
@@ -45,14 +99,21 @@ export function testQimenZhiRunRiJiaSuite() {
       ch.ju === c.juNumber &&
       (c.zhiFu === undefined || ch.zhiFu === c.zhiFu) &&
       (c.zhiShi === undefined || ch.zhiShi === c.zhiShi);
-    if (!ok) {
+    if (KNOWN_TONGZONG_CONFLICT.has(c.id)) {
+      if (ok) zrUnexpectedMatch.push(c.id);
+    } else if (!ok) {
       zrBad.push(`${c.id}: got ${ch.dun}${ch.ju} ${ch.zhiFu}/${ch.zhiShi} want ${c.dunType}${c.juNumber} ${c.zhiFu}/${c.zhiShi}`);
     }
   }
   check(
-    `book 超神/置闰 cases agree with the 置闰 path (dun, ju, 值符, 值使): ${excluded.length - zrBad.length}/${excluded.length} (note: 3 are 超神法 and do not enter the 置闰 branch; 统宗 1718 chain not yet reproduced)`,
+    `神奇之门 置闰书例：${excluded.length - KNOWN_TONGZONG_CONFLICT.size}/${excluded.length - KNOWN_TONGZONG_CONFLICT.size} 非冲突例吻合（job-03、law-02 为已知的统宗冲突，见上）`,
     zrBad.length === 0,
     zrBad.join("; "),
+  );
+  check(
+    `已知冲突例仍与统宗不同（若吻合，说明冲突已消除，须重新审视）`,
+    zrUnexpectedMatch.length === 0,
+    zrUnexpectedMatch.join(", "),
   );
 
   // 同一批书例若用拆补法，应当不全部吻合——说明两种定局确实不同。

@@ -154,16 +154,26 @@ export function computeQimenChart(input: QimenInput, options: QimenOptions = {})
     ju = entry.ju[yuanIdx];
     dun = entry.dun;
   } else {
-    // 置闰（超神接气）：以节气交节日起算的天数判定
+    // 置闰（超神接气）：以节气交节日起算的天数判定，需要前一节、当前节、下一节
     const effLunar = effSolar.getLunar();
-    const prev = effLunar.getPrevJieQi(true);
-    const prevSolar = prev.getSolar();
     const msPerDay = 86400000;
-    const daysSince = Math.round(
-      (Date.UTC(effYear, effMonth - 1, effDay) - Date.UTC(prevSolar.getYear(), prevSolar.getMonth() - 1, prevSolar.getDay())) /
-        msPerDay,
-    );
-    const r = zhiRunJu(prev.getName(), gzIndexOf(dayGan, dayZhi), Math.max(0, daysSince), effLunar.getNextJieQi(true).getName());
+    const utc = (s: { getYear(): number; getMonth(): number; getDay(): number }) =>
+      Date.UTC(s.getYear(), s.getMonth() - 1, s.getDay());
+    const cur = effLunar.getPrevJieQi(true);
+    const curSolar = cur.getSolar();
+    const prevJ = curSolar.nextDay(-1).getLunar().getPrevJieQi(true);
+    const prevSolar = prevJ.getSolar();
+    const nextJ = effLunar.getNextJieQi(true);
+    const nextSolar = nextJ.getSolar();
+    const r = zhiRunJu({
+      term: cur.getName(),
+      prevTerm: prevJ.getName(),
+      nextTerm: nextJ.getName(),
+      dayGzIndex: gzIndexOf(dayGan, dayZhi),
+      daysSinceTerm: Math.round((Date.UTC(effYear, effMonth - 1, effDay) - utc(curSolar)) / msPerDay),
+      daysPrevToTerm: Math.round((utc(curSolar) - utc(prevSolar)) / msPerDay),
+      daysTermToNext: Math.round((utc(nextSolar) - utc(curSolar)) / msPerDay),
+    });
     dun = r.dun;
     ju = r.ju;
     yuan = r.yuan;
