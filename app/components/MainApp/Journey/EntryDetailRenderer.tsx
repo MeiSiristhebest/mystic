@@ -5,6 +5,7 @@ import MysticMarkdown from '../../MysticMarkdown';
 import { HexagramDisplay } from '../IChing/HexagramDisplay';
 import { BaziChart } from '../Bazi/BaziChart';
 import { JourneyEntry, TarotDetails, BaziDetails, IChingDetails } from '@/app/types/divination';
+import { renderQimenChart } from '@/lib/qimen/render';
 
 interface EntryDetailRendererProps {
   entry: JourneyEntry;
@@ -40,6 +41,11 @@ export default function EntryDetailRenderer({ entry }: EntryDetailRendererProps)
         <div className="space-y-8">
           {iching.data?.hexagrams && iching.data.hexagrams.length === 6 && (
             <HexagramDisplay lines={iching.data.hexagrams} />
+          )}
+          {iching.data?.qimen && (
+            <pre className="whitespace-pre-wrap rounded-xl bg-black/5 p-4 text-sm leading-relaxed dark:bg-white/5">
+              {renderQimenChart(iching.data.qimen)}
+            </pre>
           )}
           <MysticMarkdown content={initialText} />
         </div>

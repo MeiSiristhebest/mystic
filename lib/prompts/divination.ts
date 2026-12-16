@@ -1,3 +1,4 @@
+import { formatQimenTime, renderQimenChart } from '@/lib/qimen/render';
 import { PromptPipeline, createProfilePlugin, createEvidenceFirewallPlugin, createCanonicalEvidencePlugin } from './pipeline';
 
 export interface IChingPromptData {
@@ -11,13 +12,16 @@ export const getIChingPrompt = ({ type, question, profileContext, data }: IChing
   const sanitizedQuestion = question || '无具体求问事项，请推演近期整体运程与天地气数';
   
   if (type === 'qimen') {
+    const chartText = renderQimenChart(data?.chart);
+  const timeText = formatQimenTime(data?.chart) || new Date().toLocaleString('zh-CN');
     return `
 <instruction>这是一次极其严谨的奇门遁甲（时家奇门）时空排盘与推演。请精细端详提供的节气、干支与落宫数据，进行多维断算。</instruction>
 <divination_context>
   <method>奇门遁甲时空局推演</method>
-  <time>${new Date().toLocaleString('zh-CN')}</time>
+  <time>${timeText}</time>
   <jie_qi>${data?.jieQi || '当令节气'}</jie_qi>
   <ba_zi>${data?.baZi?.join(' ') || '当前四柱'}</ba_zi>
+  <chart>${chartText || '盘面数据缺失，请据时间与节气推演'}</chart>
 </divination_context>
 <user_profile>${profileContext}</user_profile>
 <user_question>${sanitizedQuestion}</user_question>

@@ -9,6 +9,7 @@ import { testConflictSuite } from "../tests/reasoning/conflict.spec";
 import { testAiRouteSuite } from "../tests/api/ai-route.spec";
 import { testGarbledTextSuite } from "../tests/text/garbled.spec";
 import { testSecuritySuite } from "../tests/api/security.spec";
+import { testQimenSuite } from "../tests/qimen/chaibu.spec";
 
 async function main() {
   console.log("================================================================================");
@@ -71,6 +72,11 @@ async function main() {
   const rSec = await testSecuritySuite();
   totalPassed += rSec.passed;
   totalFailed += rSec.failed;
+  console.log();
+
+  const rQimen = testQimenSuite();
+  totalPassed += rQimen.passed;
+  totalFailed += rQimen.failed;
   console.log();
 
   console.log("================================================================================");

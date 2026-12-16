@@ -2,6 +2,8 @@
  * Global Divination Types
  */
 
+import type { QimenChart } from '@/lib/qimen/engine';
+
 export type MessageRole = 'user' | 'model' | 'system';
 
 export interface Message {
@@ -72,16 +74,30 @@ export interface BaziDetails {
   messages: Message[];
 }
 
+/** 易经记录的数据：只有奇门记录可以带盘面。 */
+export type IChingDetailsData =
+  | {
+      method: 'liuyao' | 'meihua';
+      question?: string;
+      hexagrams?: number[];
+      num1?: number;
+      num2?: number;
+      qimen?: never;
+    }
+  | {
+      method: 'qimen';
+      question?: string;
+      hexagrams?: number[];
+      num1?: number;
+      num2?: number;
+      /** 奇门盘面，保存后可复原原始盘面 */
+      qimen?: QimenChart;
+    };
+
 export interface IChingDetails {
   type: 'iching';
   text: string;
-  data?: {
-    method: 'liuyao' | 'meihua' | 'qimen';
-    question?: string;
-    hexagrams?: number[];
-    num1?: number;
-    num2?: number;
-  };
+  data?: IChingDetailsData;
   echo?: string;
   messages: Message[];
 }

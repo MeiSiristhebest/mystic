@@ -1,0 +1,585 @@
+{
+  "_source": {
+    "title": "神奇之门——奇门遁甲大解谜",
+    "author": "张志春",
+    "publisher": "中国商业出版社",
+    "year": 2011,
+    "isbn": "978-7-5044-7253-3"
+  },
+  "_note": "取自上述书中的实例。仅保留排盘比对所需字段；cases 为拆补法可直接比对的案例，excluded 为书中注明为其他定局法的案例。",
+  "cases": [
+    {
+      "id": "szm-marriage-01",
+      "page": "160-161",
+      "datetime": {
+        "year": 1997,
+        "month": 1,
+        "day": 7,
+        "hour": 20,
+        "minute": 40
+      },
+      "dunType": "阳遁",
+      "juNumber": 2,
+      "zhiFu": "天冲",
+      "zhiShi": "伤"
+    },
+    {
+      "id": "szm-marriage-03",
+      "page": "164",
+      "datetime": {
+        "year": 1996,
+        "month": 3,
+        "day": 27,
+        "hour": 9,
+        "minute": 30
+      },
+      "dunType": "阳遁",
+      "juNumber": 6,
+      "zhiFu": "天芮",
+      "zhiShi": "死",
+      "zhiFuPalace": 3,
+      "zhiShiPalace": 2
+    },
+    {
+      "id": "szm-marriage-04",
+      "page": "165",
+      "datetime": {
+        "year": 1997,
+        "month": 12,
+        "day": 4,
+        "hour": 12,
+        "minute": 40
+      },
+      "dunType": "阴遁",
+      "juNumber": 5,
+      "zhiFu": "天辅",
+      "zhiShi": "杜",
+      "zhiFuPalace": 1,
+      "zhiShiPalace": 5
+    },
+    {
+      "id": "szm-marriage-05",
+      "page": "167",
+      "datetime": {
+        "year": 1996,
+        "month": 12,
+        "day": 29,
+        "hour": 21,
+        "minute": 45
+      },
+      "dunType": "阳遁",
+      "juNumber": 7,
+      "zhiFu": "天英",
+      "zhiShi": "景",
+      "zhiFuPalace": 4,
+      "zhiShiPalace": 3
+    },
+    {
+      "id": "szm-marriage-06",
+      "page": "169",
+      "datetime": {
+        "year": 1998,
+        "month": 4,
+        "day": 22,
+        "hour": 13,
+        "minute": 30
+      },
+      "dunType": "阳遁",
+      "juNumber": 2,
+      "zhiFu": "天芮",
+      "zhiShi": "死",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 9
+    },
+    {
+      "id": "szm-job-01",
+      "page": "191",
+      "datetime": {
+        "year": 1996,
+        "month": 2,
+        "day": 9,
+        "hour": 18,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 2,
+      "zhiFu": "天禽",
+      "zhiShi": "死",
+      "zhiFuPalace": 8,
+      "zhiShiPalace": 8
+    },
+    {
+      "id": "szm-job-02",
+      "page": "193",
+      "datetime": {
+        "year": 1996,
+        "month": 11,
+        "day": 4,
+        "hour": 8,
+        "minute": 0
+      },
+      "dunType": "阴遁",
+      "juNumber": 2,
+      "zhiFu": "天蓬",
+      "zhiShi": "休",
+      "zhiFuPalace": 9,
+      "zhiShiPalace": 4
+    },
+    {
+      "id": "szm-job-04",
+      "page": "196",
+      "datetime": {
+        "year": 1997,
+        "month": 4,
+        "day": 15,
+        "hour": 10,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 1,
+      "zhiFu": "天禽",
+      "zhiShi": "死",
+      "zhiFuPalace": 9,
+      "zhiShiPalace": 6
+    },
+    {
+      "id": "szm-job-05",
+      "page": "198",
+      "datetime": {
+        "year": 1996,
+        "month": 10,
+        "day": 27,
+        "hour": 16,
+        "minute": 0
+      },
+      "dunType": "阴遁",
+      "juNumber": 5,
+      "zhiFu": "天蓬",
+      "zhiShi": "休",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 6
+    },
+    {
+      "id": "szm-sport-01",
+      "page": "290-291",
+      "datetime": {
+        "year": 1995,
+        "month": 5,
+        "day": 7,
+        "hour": 20,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 4,
+      "zhiFu": "天英",
+      "zhiShi": "景",
+      "zhiFuPalace": 8,
+      "zhiShiPalace": 8
+    },
+    {
+      "id": "szm-sport-02a",
+      "page": "292",
+      "datetime": {
+        "year": 1995,
+        "month": 5,
+        "day": 8,
+        "hour": 20,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 1,
+      "zhiFu": "天芮",
+      "zhiShi": "死",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 2
+    },
+    {
+      "id": "szm-sport-02b",
+      "page": "292",
+      "datetime": {
+        "year": 1995,
+        "month": 5,
+        "day": 8,
+        "hour": 22,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 1,
+      "zhiFu": "天芮",
+      "zhiShi": "死",
+      "zhiFuPalace": 9,
+      "zhiShiPalace": 3
+    },
+    {
+      "id": "szm-sport-03",
+      "page": "293",
+      "datetime": {
+        "year": 1995,
+        "month": 5,
+        "day": 14,
+        "hour": 18,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 7,
+      "zhiFu": "天英",
+      "zhiShi": "景",
+      "zhiFuPalace": 6,
+      "zhiShiPalace": 1
+    },
+    {
+      "id": "szm-sport-04",
+      "page": "295",
+      "datetime": {
+        "year": 1996,
+        "month": 7,
+        "day": 18,
+        "hour": 22,
+        "minute": 30
+      },
+      "dunType": "阴遁",
+      "juNumber": 2,
+      "zhiFu": "天任",
+      "zhiShi": "生",
+      "zhiFuPalace": 1,
+      "zhiShiPalace": 3
+    },
+    {
+      "id": "szm-sport-05",
+      "page": "296",
+      "datetime": {
+        "year": 1998,
+        "month": 7,
+        "day": 7,
+        "hour": 10,
+        "minute": 0
+      },
+      "dunType": "阴遁",
+      "juNumber": 2,
+      "zhiFu": "天蓬",
+      "zhiShi": "休",
+      "zhiFuPalace": 8,
+      "zhiShiPalace": 3
+    },
+    {
+      "id": "szm-sport-06",
+      "page": "297",
+      "datetime": {
+        "year": 1998,
+        "month": 7,
+        "day": 8,
+        "hour": 8,
+        "minute": 40
+      },
+      "dunType": "阴遁",
+      "juNumber": 2,
+      "zhiFu": "天英",
+      "zhiShi": "景",
+      "zhiFuPalace": 7,
+      "zhiShiPalace": 1
+    },
+    {
+      "id": "szm-lost-02",
+      "page": "257",
+      "datetime": {
+        "year": 1995,
+        "month": 6,
+        "day": 7,
+        "hour": 18,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 3,
+      "zhiFu": "天冲",
+      "zhiShi": "伤",
+      "zhiFuPalace": 8,
+      "zhiShiPalace": 3
+    },
+    {
+      "id": "szm-lost-03",
+      "page": "258",
+      "datetime": {
+        "year": 1996,
+        "month": 3,
+        "day": 24,
+        "hour": 11,
+        "minute": 45
+      },
+      "dunType": "阳遁",
+      "juNumber": 6,
+      "zhiFu": "天柱",
+      "zhiShi": "惊",
+      "zhiFuPalace": 1,
+      "zhiShiPalace": 6
+    },
+    {
+      "id": "szm-lost-04",
+      "page": "260",
+      "datetime": {
+        "year": 1997,
+        "month": 7,
+        "day": 18,
+        "hour": 12,
+        "minute": 3
+      },
+      "dunType": "阴遁",
+      "juNumber": 5,
+      "zhiFu": "天芮",
+      "zhiShi": "死",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 2
+    },
+    {
+      "id": "szm-lost-05",
+      "page": "261",
+      "datetime": {
+        "year": 1998,
+        "month": 2,
+        "day": 16,
+        "hour": 7,
+        "minute": 50
+      },
+      "dunType": "阳遁",
+      "juNumber": 8,
+      "zhiFu": "天任",
+      "zhiShi": "生",
+      "zhiFuPalace": 8,
+      "zhiShiPalace": 3
+    },
+    {
+      "id": "szm-health-02",
+      "page": "153",
+      "datetime": {
+        "year": 1996,
+        "month": 7,
+        "day": 27,
+        "hour": 16,
+        "minute": 0
+      },
+      "dunType": "阴遁",
+      "juNumber": 7,
+      "zhiFu": "天禽",
+      "zhiShi": "死",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 2
+    },
+    {
+      "id": "szm-health-03",
+      "page": "154",
+      "datetime": {
+        "year": 1996,
+        "month": 5,
+        "day": 9,
+        "hour": 16,
+        "minute": 20
+      },
+      "dunType": "阳遁",
+      "juNumber": 7,
+      "zhiFu": "天蓬",
+      "zhiShi": "休",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 3
+    },
+    {
+      "id": "szm-health-04",
+      "page": "155",
+      "datetime": {
+        "year": 1996,
+        "month": 5,
+        "day": 23,
+        "hour": 20,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 8,
+      "zhiFu": "天蓬",
+      "zhiShi": "休",
+      "zhiFuPalace": 6,
+      "zhiShiPalace": 3
+    },
+    {
+      "id": "szm-health-05",
+      "page": "157",
+      "datetime": {
+        "year": 1997,
+        "month": 12,
+        "day": 27,
+        "hour": 21,
+        "minute": 30
+      },
+      "dunType": "阳遁",
+      "juNumber": 7,
+      "zhiFu": "天冲",
+      "zhiShi": "伤",
+      "zhiFuPalace": 3,
+      "zhiShiPalace": 3
+    },
+    {
+      "id": "szm-health-06",
+      "page": "158",
+      "datetime": {
+        "year": 1996,
+        "month": 11,
+        "day": 2,
+        "hour": 16,
+        "minute": 0
+      },
+      "dunType": "阴遁",
+      "juNumber": 8,
+      "zhiFu": "天冲",
+      "zhiShi": "伤",
+      "zhiFuPalace": 6,
+      "zhiShiPalace": 6
+    },
+    {
+      "id": "szm-law-01",
+      "page": "280",
+      "datetime": {
+        "year": 1995,
+        "month": 5,
+        "day": 6,
+        "hour": 21,
+        "minute": 20
+      },
+      "dunType": "阳遁",
+      "juNumber": 4,
+      "zhiFu": "天任",
+      "zhiShi": "生",
+      "zhiFuPalace": 7,
+      "zhiShiPalace": 6
+    },
+    {
+      "id": "szm-law-03",
+      "page": "282-283",
+      "datetime": {
+        "year": 1996,
+        "month": 12,
+        "day": 11,
+        "hour": 9,
+        "minute": 10
+      },
+      "dunType": "阴遁",
+      "juNumber": 4,
+      "zhiFu": "天英",
+      "zhiShi": "景",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 8
+    },
+    {
+      "id": "szm-law-04",
+      "page": "284",
+      "datetime": {
+        "year": 1997,
+        "month": 4,
+        "day": 25,
+        "hour": 1,
+        "minute": 30
+      },
+      "dunType": "阳遁",
+      "juNumber": 5,
+      "zhiFu": "天任",
+      "zhiShi": "生",
+      "zhiFuPalace": 8,
+      "zhiShiPalace": 6
+    },
+    {
+      "id": "szm-law-05",
+      "page": "285",
+      "datetime": {
+        "year": 1997,
+        "month": 1,
+        "day": 22,
+        "hour": 22,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 3,
+      "zhiFu": "天辅",
+      "zhiShi": "杜",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 2
+    }
+  ],
+  "excluded": [
+    {
+      "id": "szm-marriage-02",
+      "page": "162",
+      "datetime": {
+        "year": 1996,
+        "month": 5,
+        "day": 31,
+        "hour": 20,
+        "minute": 30
+      },
+      "dunType": "阳遁",
+      "juNumber": 6,
+      "zhiFu": "天芮",
+      "zhiShi": "死",
+      "reason": "1996年夏至前置闰期，书页63有争议"
+    },
+    {
+      "id": "szm-job-03",
+      "page": "194",
+      "datetime": {
+        "year": 1996,
+        "month": 1,
+        "day": 2,
+        "hour": 10,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 2,
+      "zhiFu": "天柱",
+      "zhiShi": "惊",
+      "reason": "书载阳2局为超神法（冬至三元），非拆补法"
+    },
+    {
+      "id": "szm-lost-01",
+      "page": "256",
+      "datetime": {
+        "year": 1994,
+        "month": 12,
+        "day": 19,
+        "hour": 16,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 1,
+      "zhiFu": "天蓬",
+      "zhiShi": "休",
+      "reason": "超神法（冬至上元）"
+    },
+    {
+      "id": "szm-health-01",
+      "page": "151",
+      "datetime": {
+        "year": 1996,
+        "month": 3,
+        "day": 16,
+        "hour": 16,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 3,
+      "zhiFu": "天柱",
+      "zhiShi": "惊",
+      "reason": "书明写用置闰法起局"
+    },
+    {
+      "id": "szm-law-02",
+      "page": "281",
+      "datetime": {
+        "year": 1995,
+        "month": 12,
+        "day": 14,
+        "hour": 10,
+        "minute": 0
+      },
+      "dunType": "阳遁",
+      "juNumber": 1,
+      "zhiFu": "天蓬",
+      "zhiShi": "休",
+      "reason": "超神法（冬至上元）"
+    }
+  ]
+}

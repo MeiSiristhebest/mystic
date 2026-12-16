@@ -19,6 +19,7 @@ import { usePosterGenerator } from '@/hooks/usePosterGenerator';
 import { getIChingPrompt } from '@/lib/prompts';
 import { getQiMenServerData } from '@/app/actions/aiActions';
 import { playMysticChime, triggerHapticVibration } from '@/lib/audio';
+import type { QimenChart } from '@/lib/qimen/engine';
 
 interface IChingAppProps {
   mode?: string;
@@ -70,6 +71,7 @@ export default function IChingApp({
 
     const profileContext = getProfileContext();
     let promptData: any = { method: type };
+    let qimenChart: QimenChart | undefined;
 
     if (type === 'meihua') {
       const activeNum1 = overrideNum1 || num1;
@@ -84,6 +86,7 @@ export default function IChingApp({
       promptData = { ...promptData, lines: activeLines };
     } else if (type === 'qimen') {
       const qimenData = await getQiMenServerData(new Date());
+      qimenChart = qimenData.chart;
       promptData = { ...promptData, ...qimenData };
     }
 
@@ -96,7 +99,7 @@ export default function IChingApp({
 
     await sendMessage(prompt, {
       title: question ? `易经占卜：${question}` : '易经占卜',
-      details: { data: { method: type, question, hexagrams: lines } }
+      details: { data: { method: type, question, hexagrams: lines, qimen: qimenChart } }
     }, undefined, question || `开启${type === 'meihua' ? '梅花易数' : type === 'qimen' ? '奇门遁甲' : '六爻占卜'}推演`);
   }, [getProfileContext, question, calculateMeihua, num1, num2, setLines, sendMessage, lines]);
 
