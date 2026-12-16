@@ -5,7 +5,7 @@
  * 原文件 src/engines/zhirun.ts。局数表与本项目 JU_TABLE 一致。
  *
  * 与拆补法的区别：符头可以早于节气（超神）或晚于节气（接气）。
- * 超神超过 9 天、且节气为芒种或大雪时，三元周期延长为 30 天（置闰）。
+ * 超神超过 9 天、且本节或上一节为芒种或大雪时，三元周期延长为 30 天（置闰）。
  *
  * 验证：张志春《神奇之门》中注明用超神法 / 置闰法的 5 个案例，本函数局数全部与书一致。
  */
@@ -78,7 +78,7 @@ export function zhiRunJu(
   // 3. 生效节气：符头属于上一节（芒种 / 大雪）的闰周期，或已越过本节三元周期
   let effectiveTerm = term;
   let effectiveDays = daysSinceFuTou;
-  if (isPrevZhiRun && !isCurrentZhiRun) {
+  if (isPrevZhiRun && !isCurrentZhiRun && daysSinceFuTou < cycleDays) {
     effectiveTerm = prevTerm;
   } else if (daysSinceFuTou >= cycleDays) {
     effectiveTerm = nextTerm;

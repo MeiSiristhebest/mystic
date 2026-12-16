@@ -24,7 +24,13 @@ export function dayGzIndexUtc(year: number, month: number, day: number): number 
 /** 节气表中的日期（只用到年月日）。 */
 type JieQiDate = { getYear(): number; getMonth(): number; getDay(): number };
 
-export type RiJiaJu = { ju: number; dun: "阳遁" | "阴遁"; yuan: "上元" | "中元" | "下元" };
+export type RiJiaJu = {
+  ju: number;
+  dun: "阳遁" | "阴遁";
+  yuan: "上元" | "中元" | "下元";
+  /** 定局所依据的二至节气（冬至 / 夏至）。 */
+  anchor: "冬至" | "夏至";
+};
 
 /**
  * 日家定局。取该日所在的最近一个冬至或夏至（不晚于该日），
@@ -33,12 +39,12 @@ export type RiJiaJu = { ju: number; dun: "阳遁" | "阴遁"; yuan: "上元" | "
  */
 export function riJiaJu(year: number, month: number, day: number): RiJiaJu {
   const currentMs = Date.UTC(year, month - 1, day);
-  const candidates: { ms: number; isDong: boolean }[] = [];
+  const candidates: { ms: number; isDong: boolean; name: "冬至" | "夏至" }[] = [];
 
   const pushFrom = (table: Record<string, JieQiDate>) => {
     for (const [name, isDong] of [["冬至", true], ["夏至", false]] as const) {
       const s = table[name];
-      if (s) candidates.push({ ms: Date.UTC(s.getYear(), s.getMonth() - 1, s.getDay()), isDong });
+      if (s) candidates.push({ ms: Date.UTC(s.getYear(), s.getMonth() - 1, s.getDay()), isDong, name });
     }
   };
 
@@ -48,7 +54,7 @@ export function riJiaJu(year: number, month: number, day: number): RiJiaJu {
   pushFrom(Solar.fromYmd(year, month, day).getLunar().getJieQiTable() as Record<string, JieQiDate>);
 
   const valid = candidates.filter((c) => c.ms <= currentMs).sort((a, b) => b.ms - a.ms);
-  if (valid.length === 0) return { ju: 1, dun: "阳遁", yuan: "上元" };
+  if (valid.length === 0) return { ju: 1, dun: "阳遁", yuan: "上元", anchor: "冬至" };
 
   const nearest = valid[0]!;
   const totalDays = Math.round((currentMs - nearest.ms) / DAY_MS);
@@ -57,5 +63,5 @@ export function riJiaJu(year: number, month: number, day: number): RiJiaJu {
 
   const seq = nearest.isDong ? [1, 7, 4] : [9, 3, 6];
   const yuan = (["上元", "中元", "下元"] as const)[n % 3]!;
-  return { ju: seq[n % 3]!, dun: nearest.isDong ? "阳遁" : "阴遁", yuan };
+  return { ju: seq[n % 3]!, dun: nearest.isDong ? "阳遁" : "阴遁", yuan, anchor: nearest.name };
 }

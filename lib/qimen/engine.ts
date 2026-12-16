@@ -62,8 +62,8 @@ export interface QimenChart {
   ju: number;
   /** 定局所用的节气（拆补法为当前节气；置闰法可能为前后相邻节气） */
   jie: string;
-  /** 定局方法与家（时家 / 日家）。 */
-  method: DingJuMethod;
+  /** 定局方法（日家自成定局，标为 "日家定局"）。 */
+  method: DingJuRule;
   jia: JiaType;
   yearPillar: string;
   monthPillar: string;
@@ -77,6 +77,8 @@ export interface QimenChart {
 }
 
 export type DingJuMethod = "拆补" | "置闰";
+/** 实际采用的定局规则：日家使用自身的冬至/夏至定局，不属于拆补或置闰。 */
+export type DingJuRule = DingJuMethod | "日家定局";
 export type JiaType = "时" | "日";
 
 export interface QimenOptions {
@@ -112,8 +114,16 @@ export function computeQimenChart(input: QimenInput, options: QimenOptions = {})
   const second = input.second ?? 0;
   const method: DingJuMethod = options.method ?? "拆补";
   const jia: JiaType = options.jia ?? "时";
+  if (jia === "日" && options.method !== undefined && options.method !== "拆补") {
+    throw new Error("日家自成定局（冬至/夏至起算），不接受 method=置闰");
+  }
   const solar = Solar.fromYmdHms(year, month, day, hour, minute, second);
   const lunar = solar.getLunar();
+  // 有效日：23:00 起换日（晚子时），与日柱一致。置闰、日家的节气与距节天数均按此日计算。
+  const effSolar = hour >= 23 ? solar.nextDay(1) : solar;
+  const effYear = effSolar.getYear();
+  const effMonth = effSolar.getMonth();
+  const effDay = effSolar.getDay();
 
   // 1. 日柱（精确，晚子时换日）
   const dayGan = lunar.getDayGanExact();
@@ -128,11 +138,11 @@ export function computeQimenChart(input: QimenInput, options: QimenOptions = {})
   let jie: string;
   if (jia === "日") {
     // 日家自成定局（冬至/夏至起算的六十甲子周期），不使用拆补 / 置闰的节气局数表
-    const r = riJiaJu(year, month, day);
+    const r = riJiaJu(effYear, effMonth, effDay);
     dun = r.dun;
     ju = r.ju;
     yuan = r.yuan;
-    jie = lunar.getPrevJieQi(true).getName();
+    jie = r.anchor;
   } else if (method === "拆补") {
     // 符头（甲或己日）决定三元；节气取当前节气（含中气）
     const fuTouZhi = DI_ZHI[(dayZhiIdx - (dayGanIdx % 5) + 12) % 12];
@@ -145,14 +155,15 @@ export function computeQimenChart(input: QimenInput, options: QimenOptions = {})
     dun = entry.dun;
   } else {
     // 置闰（超神接气）：以节气交节日起算的天数判定
-    const prev = lunar.getPrevJieQi(true);
+    const effLunar = effSolar.getLunar();
+    const prev = effLunar.getPrevJieQi(true);
     const prevSolar = prev.getSolar();
     const msPerDay = 86400000;
     const daysSince = Math.round(
-      (Date.UTC(year, month - 1, day) - Date.UTC(prevSolar.getYear(), prevSolar.getMonth() - 1, prevSolar.getDay())) /
+      (Date.UTC(effYear, effMonth - 1, effDay) - Date.UTC(prevSolar.getYear(), prevSolar.getMonth() - 1, prevSolar.getDay())) /
         msPerDay,
     );
-    const r = zhiRunJu(prev.getName(), gzIndexOf(dayGan, dayZhi), Math.max(0, daysSince), lunar.getNextJieQi(true).getName());
+    const r = zhiRunJu(prev.getName(), gzIndexOf(dayGan, dayZhi), Math.max(0, daysSince), effLunar.getNextJieQi(true).getName());
     dun = r.dun;
     ju = r.ju;
     yuan = r.yuan;
@@ -260,7 +271,7 @@ export function computeQimenChart(input: QimenInput, options: QimenOptions = {})
     monthPillar: lunar.getMonthInGanZhiExact(),
     dayPillar: lunar.getDayInGanZhiExact(),
     hourPillar: `${hourGan}${hourZhi}`,
-    method,
+    method: jia === "日" ? "日家定局" : method,
     jia,
     xunShou,
     zhiFu,
