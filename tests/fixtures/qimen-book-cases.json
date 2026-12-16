@@ -36,7 +36,9 @@
       "dunType": "阳遁",
       "juNumber": 6,
       "zhiFu": "天芮",
-      "zhiShi": "死"
+      "zhiShi": "死",
+      "zhiFuPalace": 3,
+      "zhiShiPalace": 2
     },
     {
       "id": "szm-marriage-04",
@@ -51,7 +53,9 @@
       "dunType": "阴遁",
       "juNumber": 5,
       "zhiFu": "天辅",
-      "zhiShi": "杜"
+      "zhiShi": "杜",
+      "zhiFuPalace": 1,
+      "zhiShiPalace": 5
     },
     {
       "id": "szm-marriage-05",
@@ -66,7 +70,9 @@
       "dunType": "阳遁",
       "juNumber": 7,
       "zhiFu": "天英",
-      "zhiShi": "景"
+      "zhiShi": "景",
+      "zhiFuPalace": 4,
+      "zhiShiPalace": 3
     },
     {
       "id": "szm-marriage-06",
@@ -81,7 +87,9 @@
       "dunType": "阳遁",
       "juNumber": 2,
       "zhiFu": "天芮",
-      "zhiShi": "死"
+      "zhiShi": "死",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 9
     },
     {
       "id": "szm-job-01",
@@ -96,7 +104,9 @@
       "dunType": "阳遁",
       "juNumber": 2,
       "zhiFu": "天禽",
-      "zhiShi": "死"
+      "zhiShi": "死",
+      "zhiFuPalace": 8,
+      "zhiShiPalace": 8
     },
     {
       "id": "szm-job-02",
@@ -111,7 +121,9 @@
       "dunType": "阴遁",
       "juNumber": 2,
       "zhiFu": "天蓬",
-      "zhiShi": "休"
+      "zhiShi": "休",
+      "zhiFuPalace": 9,
+      "zhiShiPalace": 4
     },
     {
       "id": "szm-job-04",
@@ -126,7 +138,9 @@
       "dunType": "阳遁",
       "juNumber": 1,
       "zhiFu": "天禽",
-      "zhiShi": "死"
+      "zhiShi": "死",
+      "zhiFuPalace": 9,
+      "zhiShiPalace": 6
     },
     {
       "id": "szm-job-05",
@@ -141,7 +155,9 @@
       "dunType": "阴遁",
       "juNumber": 5,
       "zhiFu": "天蓬",
-      "zhiShi": "休"
+      "zhiShi": "休",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 6
     },
     {
       "id": "szm-sport-01",
@@ -156,7 +172,9 @@
       "dunType": "阳遁",
       "juNumber": 4,
       "zhiFu": "天英",
-      "zhiShi": "景"
+      "zhiShi": "景",
+      "zhiFuPalace": 8,
+      "zhiShiPalace": 8
     },
     {
       "id": "szm-sport-02a",
@@ -171,7 +189,9 @@
       "dunType": "阳遁",
       "juNumber": 1,
       "zhiFu": "天芮",
-      "zhiShi": "死"
+      "zhiShi": "死",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 2
     },
     {
       "id": "szm-sport-02b",
@@ -186,7 +206,9 @@
       "dunType": "阳遁",
       "juNumber": 1,
       "zhiFu": "天芮",
-      "zhiShi": "死"
+      "zhiShi": "死",
+      "zhiFuPalace": 9,
+      "zhiShiPalace": 3
     },
     {
       "id": "szm-sport-03",
@@ -201,7 +223,9 @@
       "dunType": "阳遁",
       "juNumber": 7,
       "zhiFu": "天英",
-      "zhiShi": "景"
+      "zhiShi": "景",
+      "zhiFuPalace": 6,
+      "zhiShiPalace": 1
     },
     {
       "id": "szm-sport-04",
@@ -216,7 +240,9 @@
       "dunType": "阴遁",
       "juNumber": 2,
       "zhiFu": "天任",
-      "zhiShi": "生"
+      "zhiShi": "生",
+      "zhiFuPalace": 1,
+      "zhiShiPalace": 3
     },
     {
       "id": "szm-sport-05",
@@ -231,7 +257,9 @@
       "dunType": "阴遁",
       "juNumber": 2,
       "zhiFu": "天蓬",
-      "zhiShi": "休"
+      "zhiShi": "休",
+      "zhiFuPalace": 8,
+      "zhiShiPalace": 3
     },
     {
       "id": "szm-sport-06",
@@ -246,7 +274,9 @@
       "dunType": "阴遁",
       "juNumber": 2,
       "zhiFu": "天英",
-      "zhiShi": "景"
+      "zhiShi": "景",
+      "zhiFuPalace": 7,
+      "zhiShiPalace": 1
     },
     {
       "id": "szm-lost-02",
@@ -261,7 +291,9 @@
       "dunType": "阳遁",
       "juNumber": 3,
       "zhiFu": "天冲",
-      "zhiShi": "伤"
+      "zhiShi": "伤",
+      "zhiFuPalace": 8,
+      "zhiShiPalace": 3
     },
     {
       "id": "szm-lost-03",
@@ -276,7 +308,9 @@
       "dunType": "阳遁",
       "juNumber": 6,
       "zhiFu": "天柱",
-      "zhiShi": "惊"
+      "zhiShi": "惊",
+      "zhiFuPalace": 1,
+      "zhiShiPalace": 6
     },
     {
       "id": "szm-lost-04",
@@ -291,7 +325,9 @@
       "dunType": "阴遁",
       "juNumber": 5,
       "zhiFu": "天芮",
-      "zhiShi": "死"
+      "zhiShi": "死",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 2
     },
     {
       "id": "szm-lost-05",
@@ -306,7 +342,9 @@
       "dunType": "阳遁",
       "juNumber": 8,
       "zhiFu": "天任",
-      "zhiShi": "生"
+      "zhiShi": "生",
+      "zhiFuPalace": 8,
+      "zhiShiPalace": 3
     },
     {
       "id": "szm-health-02",
@@ -321,7 +359,9 @@
       "dunType": "阴遁",
       "juNumber": 7,
       "zhiFu": "天禽",
-      "zhiShi": "死"
+      "zhiShi": "死",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 2
     },
     {
       "id": "szm-health-03",
@@ -336,7 +376,9 @@
       "dunType": "阳遁",
       "juNumber": 7,
       "zhiFu": "天蓬",
-      "zhiShi": "休"
+      "zhiShi": "休",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 3
     },
     {
       "id": "szm-health-04",
@@ -351,7 +393,9 @@
       "dunType": "阳遁",
       "juNumber": 8,
       "zhiFu": "天蓬",
-      "zhiShi": "休"
+      "zhiShi": "休",
+      "zhiFuPalace": 6,
+      "zhiShiPalace": 3
     },
     {
       "id": "szm-health-05",
@@ -366,7 +410,9 @@
       "dunType": "阳遁",
       "juNumber": 7,
       "zhiFu": "天冲",
-      "zhiShi": "伤"
+      "zhiShi": "伤",
+      "zhiFuPalace": 3,
+      "zhiShiPalace": 3
     },
     {
       "id": "szm-health-06",
@@ -381,7 +427,9 @@
       "dunType": "阴遁",
       "juNumber": 8,
       "zhiFu": "天冲",
-      "zhiShi": "伤"
+      "zhiShi": "伤",
+      "zhiFuPalace": 6,
+      "zhiShiPalace": 6
     },
     {
       "id": "szm-law-01",
@@ -396,7 +444,9 @@
       "dunType": "阳遁",
       "juNumber": 4,
       "zhiFu": "天任",
-      "zhiShi": "生"
+      "zhiShi": "生",
+      "zhiFuPalace": 7,
+      "zhiShiPalace": 6
     },
     {
       "id": "szm-law-03",
@@ -411,7 +461,9 @@
       "dunType": "阴遁",
       "juNumber": 4,
       "zhiFu": "天英",
-      "zhiShi": "景"
+      "zhiShi": "景",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 8
     },
     {
       "id": "szm-law-04",
@@ -426,7 +478,9 @@
       "dunType": "阳遁",
       "juNumber": 5,
       "zhiFu": "天任",
-      "zhiShi": "生"
+      "zhiShi": "生",
+      "zhiFuPalace": 8,
+      "zhiShiPalace": 6
     },
     {
       "id": "szm-law-05",
@@ -441,7 +495,9 @@
       "dunType": "阳遁",
       "juNumber": 3,
       "zhiFu": "天辅",
-      "zhiShi": "杜"
+      "zhiShi": "杜",
+      "zhiFuPalace": 2,
+      "zhiShiPalace": 2
     }
   ],
   "excluded": [

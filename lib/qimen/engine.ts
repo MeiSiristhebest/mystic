@@ -7,7 +7,7 @@
  *   节气取当前时刻所处的节（节，不计中气）。
  * - 地盘：三奇六仪按局数在九宫排布；阳遁顺排，阴遁逆排。
  * - 天盘：值符星带着地盘干转到时干所在宫，其余星随之转动。
- * - 人盘：值使门由旬首六仪宫按时干数移动，其余八门沿环排布。
+ * - 人盘：值使门由旬首六仪宫按时干数移动（阴遁逆数），其余八门沿环顺时针排布（转盘，环序不随阴阳遁改变）。
  * - 神盘：八神从值符落宫起，阳遁顺排，阴遁逆排。
  */
 
@@ -44,7 +44,7 @@ export interface QimenPalace {
   star: string;
   /** 寄宫的天禽（天禽随天芮，落在天芮所在宫） */
   lodgedStar: string | null;
-  /** 八门（中五宫无门） */
+  /** 八门（中五宫无门；中五宫之门寄坤二） */
   gate: string | null;
   /** 八神 */
   deity: string;
@@ -158,16 +158,16 @@ export function computeQimenChart(input: QimenInput): QimenChart {
   const qinPalace = RING[(RING.indexOf(2) + steps) % 8];
   tianGan[5] = diGan[5];
 
-  // 8. 人盘：值使门从旬首六仪宫按时干数移动（甲不动），其余门沿环排布
+  // 8. 人盘：值使门从旬首六仪宫按时干数移动（甲不动，阴遁逆数），其余门沿环顺时针排布
+  // 值使落点：阳遁顺数、阴遁逆数（按洛书宫序，含中五宫）
   const dir = dun === "阳遁" ? 1 : -1;
   const gateStart = ((yiPalace - 1 + hourGanIdx * dir) % 9 + 9) % 9 + 1;
-  const gateTarget = onRing(gateStart as PalaceNo);
-  const gateStartIdx = RING.indexOf(gateTarget);
+  const gateStartIdx = RING.indexOf(onRing(gateStart as PalaceNo));
+  // 转盘：八门环序固定为顺时针，不随阴阳遁反转；阴阳遁只影响值使落点与八神
   const zhiShiCycle = GATE_CYCLE.indexOf(zhiShi as (typeof GATE_CYCLE)[number]);
   const gate = {} as Record<PalaceNo, string>;
   for (let i = 0; i < 8; i++) {
-    const ringIdx = (((gateStartIdx + i * dir) % 8) + 8) % 8;
-    gate[RING[ringIdx]] = GATE_CYCLE[(zhiShiCycle + i) % 8];
+    gate[RING[(gateStartIdx + i) % 8]] = GATE_CYCLE[(zhiShiCycle + i) % 8];
   }
 
   // 9. 神盘：八神从值符（时干）落宫起，阳遁顺排、阴遁逆排

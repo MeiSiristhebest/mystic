@@ -39,8 +39,35 @@ export function testQimenSuite() {
     bookBad.join("; "),
   );
 
+  // ── 1b. 书中落宫：值符（天禽随天芮寄宫）与值使门 ────────────────────────
+  // 书中 szm-marriage-04 的值使记在中五宫（六仪所在宫），本引擎按寄坤二记法，
+  // 两者指同一个门，因此单独列为记法约定，不计入失败。
+  const CENTER_CONVENTION = new Set(["szm-marriage-04"]);
+  let zfOk = 0, zfN = 0, zsOk = 0, zsN = 0;
+  const landingBad: string[] = [];
+  for (const c of qimenBookCases.cases) {
+    const ch = computeQimenChart(c.datetime as Dt);
+    const s = c as any;
+    if (s.zhiFuPalace != null) {
+      zfN++;
+      const at = ch.palaces.find((p) => p.deity === "值符")!.palace;
+      if (at === s.zhiFuPalace) zfOk++; else landingBad.push(`${c.id} 值符 ${at}/${s.zhiFuPalace}`);
+    }
+    if (s.zhiShiPalace != null && !CENTER_CONVENTION.has(c.id)) {
+      zsN++;
+      const at = ch.palaces.find((p) => p.gate === ch.zhiShi)!.palace;
+      if (at === s.zhiShiPalace) zsOk++; else landingBad.push(`${c.id} 值使 ${at}/${s.zhiShiPalace}`);
+    }
+  }
+  check(
+    `book 值符 landing ${zfOk}/${zfN}, 值使 landing ${zsOk}/${zsN} (center-convention case excluded)`,
+    landingBad.length === 0,
+    landingBad.join("; "),
+  );
+
   // ── 2. 每个盘面的结构不变量（2026 全年整点） ─────────────────────────────
   let structOk = true;
+  let gateRingBad = "";
   let hourPillarOk = true;
   let firstStructBad = "";
   let firstHourBad = "";
@@ -64,7 +91,16 @@ export function testQimenSuite() {
         // 旬空为两个地支；戌亥同属乾六宫，故空宫为 1 或 2 个
         [1, 2].includes(palaces.filter((p) => p.empty).length) &&
         ch.palaces[4].gate === null;
-      if (!ok && structOk) {
+      // 八门环序：不论阴阳遁，沿顺时针八门依次为 休生伤杜景死惊开
+      const ringOrder = [1, 8, 3, 4, 9, 2, 7, 6];
+      const gateSeq = ["休", "生", "伤", "杜", "景", "死", "惊", "开"];
+      const gateRingOk = ringOrder.every((pal, i) => {
+        const g = ch.palaces[pal - 1].gate;
+        return g === gateSeq[(gateSeq.indexOf(ch.palaces[ringOrder[0] - 1].gate!) + i) % 8];
+      });
+      if (!gateRingOk && gateRingBad === "") gateRingBad = `${s.toYmd()} ${h}:30 dun=${ch.dun}`;
+      const ok2 = ok && gateRingOk;
+      if (!ok2 && structOk) {
         structOk = false;
         firstStructBad = `${s.toYmd()} ${h}:30`;
       }
@@ -79,6 +115,7 @@ export function testQimenSuite() {
     }
   }
   check("every 2026 hourly chart has 9 palaces, 9 distinct 地盘 stems, 8 gates, 8 deities, 9 stars, 1-2 empty", structOk, firstStructBad);
+  check("gates run clockwise 休生伤杜景死惊开 in both 阴遁 and 阳遁 (转盘)", gateRingBad === "", gateRingBad);
   check("hour pillar matches calendar hour pillar for all 2026 hours", hourPillarOk, firstHourBad);
 
   // ── 3. 23:00 换日：晚子时，日柱取次日 ───────────────────────────────────
