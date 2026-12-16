@@ -4,7 +4,7 @@
  * 规则约定（与张志春《神奇之门》拆补法一致，由书中案例校验）：
  * - 日柱用历法的「精确日柱」，即晚子时（23:00）即换次日。
  * - 定局：取日的符头（甲或己日），符头地支决定上 / 中 / 下元；
- *   节气取当前时刻所处的节（节，不计中气）。
+ *   局数取二十四节气（含中气）中当日所处的那一个，三元查表。
  * - 地盘：三奇六仪按局数在九宫排布；阳遁顺排，阴遁逆排。
  * - 天盘：值符星带着地盘干转到时干所在宫，其余星随之转动。
  * - 人盘：值使门由旬首六仪宫按时干数移动（阴遁逆数），其余八门沿环顺时针排布（转盘，环序不随阴阳遁改变）。
@@ -54,7 +54,7 @@ export interface QimenPalace {
 
 export interface QimenChart {
   /** 公历时间（北京时间，与输入一致） */
-  solar: { year: number; month: number; day: number; hour: number; minute: number };
+  solar: { year: number; month: number; day: number; hour: number; minute: number; second: number };
   dun: Dun;
   yuan: Yuan;
   ju: number;
@@ -77,6 +77,7 @@ export interface QimenInput {
   day: number;
   hour: number;
   minute: number;
+  second?: number;
 }
 
 const YUAN_NAMES: Yuan[] = ["上元", "中元", "下元"];
@@ -93,7 +94,8 @@ const onRing = (p: PalaceNo): PalaceNo => (p === 5 ? 2 : p);
 
 export function computeQimenChart(input: QimenInput): QimenChart {
   const { year, month, day, hour, minute } = input;
-  const solar = Solar.fromYmdHms(year, month, day, hour, minute, 0);
+  const second = input.second ?? 0;
+  const solar = Solar.fromYmdHms(year, month, day, hour, minute, second);
   const lunar = solar.getLunar();
 
   // 1. 日柱（精确，晚子时换日）与符头
@@ -200,7 +202,7 @@ export function computeQimenChart(input: QimenInput): QimenChart {
   });
 
   return {
-    solar: { year, month, day, hour, minute },
+    solar: { year, month, day, hour, minute, second },
     dun,
     yuan,
     ju,

@@ -2,6 +2,8 @@
  * Global Divination Types
  */
 
+import type { QimenChart } from '@/lib/qimen/engine';
+
 export type MessageRole = 'user' | 'model' | 'system';
 
 export interface Message {
@@ -81,6 +83,8 @@ export interface IChingDetails {
     hexagrams?: number[];
     num1?: number;
     num2?: number;
+    /** 奇门盘面（仅 qimen），保存后可复原原始盘面 */
+    qimen?: QimenChart;
   };
   echo?: string;
   messages: Message[];

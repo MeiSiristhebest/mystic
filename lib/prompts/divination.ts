@@ -8,9 +8,16 @@ export interface IChingPromptData {
 }
 
 /** 把拆补法盘面渲染成提示词用的文本，每宫一行。 */
+export const formatQimenTime = (chart: any): string => {
+  const t = chart?.solar;
+  if (!t) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${t.year}-${pad(t.month)}-${pad(t.day)} ${pad(t.hour)}:${pad(t.minute)}:${pad(t.second ?? 0)}（北京时间）`;
+};
+
 export const renderQimenChart = (chart: any): string => {
   if (!chart || !Array.isArray(chart.palaces)) return '';
-  const head = `${chart.dun}${chart.ju}局（${chart.yuan}，${chart.jie}）｜值符 ${chart.zhiFu}｜值使 ${chart.zhiShi}｜旬首 ${chart.xunShou}｜旬空 ${(chart.kong || []).join('')}`;
+  const head = `起局时间 ${formatQimenTime(chart)}\n${chart.dun}${chart.ju}局（${chart.yuan}，${chart.jie}）｜值符 ${chart.zhiFu}｜值使 ${chart.zhiShi}｜旬首 ${chart.xunShou}｜旬空 ${(chart.kong || []).join('')}`;
   const rows = chart.palaces.map((p: any) => {
     const parts = [
       `${p.name}${p.palace}宫`,
@@ -31,11 +38,12 @@ export const getIChingPrompt = ({ type, question, profileContext, data }: IChing
   
   if (type === 'qimen') {
     const chartText = renderQimenChart(data?.chart);
+  const timeText = formatQimenTime(data?.chart) || new Date().toLocaleString('zh-CN');
     return `
 <instruction>这是一次极其严谨的奇门遁甲（时家奇门）时空排盘与推演。请精细端详提供的节气、干支与落宫数据，进行多维断算。</instruction>
 <divination_context>
   <method>奇门遁甲时空局推演</method>
-  <time>${new Date().toLocaleString('zh-CN')}</time>
+  <time>${timeText}</time>
   <jie_qi>${data?.jieQi || '当令节气'}</jie_qi>
   <ba_zi>${data?.baZi?.join(' ') || '当前四柱'}</ba_zi>
   <chart>${chartText || '盘面数据缺失，请据时间与节气推演'}</chart>

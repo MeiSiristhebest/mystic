@@ -20,6 +20,7 @@ function beijingParts(date: Date) {
     day: "numeric",
     hour: "numeric",
     minute: "numeric",
+    second: "numeric",
     hourCycle: "h23",
   }).formatToParts(date);
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
@@ -29,6 +30,7 @@ function beijingParts(date: Date) {
     day: get("day"),
     hour: get("hour"),
     minute: get("minute"),
+    second: get("second"),
   };
 }
 

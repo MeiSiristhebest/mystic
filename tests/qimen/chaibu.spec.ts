@@ -1,5 +1,5 @@
-import { computeQimenChart } from "../../lib/qimen/engine";
-import { QiMenService } from "../../lib/services/qimenService";
+import { computeQimenChart } from "@/lib/qimen/engine";
+import { QiMenService } from "@/lib/services/qimenService";
 import { Solar } from "lunar-javascript";
 import qimenBookCases from "../fixtures/qimen-book-cases.json";
 
@@ -80,14 +80,19 @@ export function testQimenSuite() {
       const diSet = new Set(palaces.map((p) => p.diGan));
       const gates = palaces.filter((p) => p.gate).map((p) => p.gate);
       const deities = palaces.filter((p) => p.deity).map((p) => p.deity);
+      const STAR_NAMES = ["天蓬", "天芮", "天冲", "天辅", "天禽", "天心", "天柱", "天任", "天英"];
       const stars = palaces.map((p) => p.star);
+      // 每宫星名都必须是合法星名，且九星各出现一次
+      const starsOk =
+        stars.every((x) => typeof x === "string" && STAR_NAMES.includes(x)) &&
+        STAR_NAMES.every((name) => stars.filter((x) => x === name).length === 1);
       const ok =
         palaces.length === 9 &&
         diSet.size === 9 &&
         new Set(gates).size === 8 &&
         gates.length === 8 &&
         new Set(deities).size === 8 &&
-        new Set(stars).size === 9 &&
+        starsOk &&
         // 旬空为两个地支；戌亥同属乾六宫，故空宫为 1 或 2 个
         [1, 2].includes(palaces.filter((p) => p.empty).length) &&
         ch.palaces[4].gate === null;
