@@ -50,7 +50,7 @@ export function testQimenZhiRunRiJiaSuite() {
     }
   }
   check(
-    `置闰 matches ${excluded.length - zrBad.length}/${excluded.length} book 超神/置闰 cases (dun, ju, 值符, 值使)`,
+    `book 超神/置闰 cases agree with the 置闰 path (dun, ju, 值符, 值使): ${excluded.length - zrBad.length}/${excluded.length} (note: 3 are 超神法 and do not enter the 置闰 branch; 统宗 1718 chain not yet reproduced)`,
     zrBad.length === 0,
     zrBad.join("; "),
   );
