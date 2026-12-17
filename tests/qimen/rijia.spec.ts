@@ -1,5 +1,5 @@
 import { computeQimenChart } from "@/lib/qimen/engine";
-import { Solar } from "lunar-javascript";
+import { Lunar, Solar } from "lunar-javascript";
 import rijiaRef from "../fixtures/qimen-rijia-thundermeng.json";
 
 type Dt = { year: number; month: number; day: number; hour: number; minute: number };
@@ -138,26 +138,54 @@ export function testQimenRijiaSuite() {
     deitiesYang.join(","),
   );
 
-  // ── 9. 日家：冬至/夏至切换在 1900–2100 每年都成立（跨年候选节气回归）──────────
-  const crossBad: string[] = [];
-  let crossN = 0;
-  for (let y = 1900; y <= 2100; y++) {
-    const probes: Array<[number, number, string]> = [
-      [6, 20, "阳遁"],
-      [6, 22, "阴遁"],
-      [12, 20, "阴遁"],
-      [12, 22, "阳遁"],
-    ];
-    for (const [m, d, want] of probes) {
-      crossN++;
-      const ch = computeQimenChart({ year: y, month: m, day: d, hour: 12, minute: 0 }, { jia: "日" });
-      if (ch.dun !== want) crossBad.push(`${y}-${m}-${d}=${ch.dun}`);
-    }
+  // ── 8b. 置闰 end-to-end：统宗 1718 闰奇链经 computeQimenChart（农历→阳历）──────
+  const zhiRunE2E: Array<[number, number, string, number, string]> = [
+    [5, 16, "阳遁", 6, "上元"], // 闰奇上
+    [5, 21, "阳遁", 3, "中元"], // 闰奇中
+    [5, 26, "阳遁", 9, "下元"], // 闰奇下
+    [6, 1, "阳遁", 9, "下元"], // 闰奇终
+    [6, 2, "阴遁", 9, "上元"], // 夏至上
+  ];
+  const e2eBad: string[] = [];
+  for (const [m, d, dun, ju, yuan] of zhiRunE2E) {
+    const s = Lunar.fromYmd(1718, m, d).getSolar();
+    const c = computeQimenChart({ year: s.getYear(), month: s.getMonth(), day: s.getDay(), hour: 12, minute: 0 }, { method: "置闰" });
+    if (c.dun !== dun || c.ju !== ju || c.yuan !== yuan) e2eBad.push(`农${m}/${d}=${c.dun}${c.ju}${c.yuan}`);
   }
   check(
-    `日家 solstice flips hold every year 1900–2100 (${crossN - crossBad.length}/${crossN})`,
-    crossBad.length === 0,
-    crossBad.slice(0, 5).join(" "),
+    `统宗 1718 闰奇链 end-to-end via computeQimenChart ${zhiRunE2E.length - e2eBad.length}/${zhiRunE2E.length}`,
+    e2eBad.length === 0,
+    e2eBad.join(" "),
+  );
+
+  // ── 9. 日家：冬至/夏至切换在 1900–2100 每年都成立（跨年候选节气回归）──────────
+  // 切换日取自历法本身（每年实际的冬至、夏至日），而非固定日期：
+  // 同一年份的冬至可能落在 12-21、12-22 或 12-23。
+  const flipProbes: Array<[string, number, number]> = [];
+  const solsticeDay = (y: number, from: number, name: "冬至" | "夏至") => {
+    let t = Solar.fromYmd(y, from, 1).getLunar().getNextJieQi(true);
+    while (t.getName() !== name) t = t.getSolar().getLunar().getNextJieQi(true);
+    return t.getSolar();
+  };
+  for (let y = 1900; y <= 2100; y++) {
+    const dong = solsticeDay(y, 12, "冬至");
+    const xia = solsticeDay(y, 6, "夏至");
+    // 节前一日仍是旧遁，节当日起为新遁（冬至后阳遁，夏至后阴遁）
+    for (const [sol, newDun] of [[dong, "阳遁"], [xia, "阴遁"]] as const) {
+      const before = sol.nextDay(-1);
+      const cb = computeQimenChart({ year: before.getYear(), month: before.getMonth(), day: before.getDay(), hour: 12, minute: 0 }, { jia: "日" });
+      const ca = computeQimenChart({ year: sol.getYear(), month: sol.getMonth(), day: sol.getDay(), hour: 12, minute: 0 }, { jia: "日" });
+      const oldDun = newDun === "阳遁" ? "阴遁" : "阳遁";
+      if (cb.dun !== oldDun) flipProbes.push([`${before.getYear()}-${before.getMonth()}-${before.getDay()} 应为${oldDun}`, 1, 0]);
+      if (ca.dun !== newDun) flipProbes.push([`${sol.getYear()}-${sol.getMonth()}-${sol.getDay()} 应为${newDun}`, 1, 0]);
+    }
+  }
+  const flipTotal = 201 * 4; // 201 年 × (冬至、夏至) × (节前、节当日)
+  const flipBad = flipProbes.filter(([, bad]) => bad === 1);
+  check(
+    `日家 solstice flips hold every year 1900–2100 (${flipTotal - flipBad.length}/${flipTotal})`,
+    flipBad.length === 0,
+    flipBad.slice(0, 5).map(([l]) => l).join("; "),
   );
 
   return { passed, failed };

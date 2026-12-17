@@ -1,4 +1,4 @@
-import { computeQimenChart, type JiaType, type QimenChart } from "@/lib/qimen/engine";
+import { computeQimenChart, type DingJuMethod, type JiaType, type QimenChart } from "@/lib/qimen/engine";
 import { Solar } from "lunar-javascript";
 
 export interface QiMenResult {
@@ -40,9 +40,10 @@ export class QiMenService {
    * 拆补法奇门遁甲排盘（转盘），以北京时间起局。
    * jia = "时"（默认）以当前时辰起局；jia = "日"（日家）以当日干支起局。
    */
-  static getQiMen(date: Date, jia: JiaType = "时"): QiMenResult {
+  static getQiMen(date: Date, jia: JiaType = "时", method: DingJuMethod = "拆补"): QiMenResult {
     const t = beijingParts(date);
-    const chart = computeQimenChart(t, { jia });
+    // 日家自成定局，不接受 method；时家按所选定局方法（拆补 / 置闰）
+    const chart = computeQimenChart(t, jia === "日" ? { jia } : { jia, method });
     // 当前节气（日家的 chart.jie 为定局的冬至/夏至锚点，不是当前节气）
     const currentJie = Solar.fromYmdHms(t.year, t.month, t.day, t.hour, t.minute, t.second).getLunar().getPrevJieQi(true).getName();
     return {

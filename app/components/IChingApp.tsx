@@ -38,6 +38,8 @@ export default function IChingApp({
   const [question, setQuestion] = useState('');
   // 奇门排盘方式：时家（默认，当前时辰起局）或日家（当日干支起局）
   const [qimenJia, setQimenJia] = useState<'时' | '日'>('时');
+  // 定局方法（仅时家生效）：拆补（默认，按节气日）或置闰（统宗超神接气）
+  const [qimenMethod, setQimenMethod] = useState<'拆补' | '置闰'>('拆补');
   const [error, setError] = useState('');
   const [chatInput, setChatInput] = useState('');
   const posterRef = useRef<HTMLDivElement>(null);
@@ -87,7 +89,7 @@ export default function IChingApp({
       if (activeLines.length !== 6) return;
       promptData = { ...promptData, lines: activeLines };
     } else if (type === 'qimen') {
-      const qimenData = await getQiMenServerData(new Date(), qimenJia);
+      const qimenData = await getQiMenServerData(new Date(), qimenJia, qimenMethod);
       qimenChart = qimenData.chart;
       promptData = { ...promptData, ...qimenData };
     }
@@ -103,7 +105,7 @@ export default function IChingApp({
       title: question ? `易经占卜：${question}` : '易经占卜',
       details: { data: { method: type, question, hexagrams: lines, qimen: qimenChart } }
     }, undefined, question || `开启${type === 'meihua' ? '梅花易数' : type === 'qimen' ? '奇门遁甲' : '六爻占卜'}推演`);
-  }, [getProfileContext, question, calculateMeihua, num1, num2, setLines, sendMessage, lines, qimenJia]);
+  }, [getProfileContext, question, calculateMeihua, num1, num2, setLines, sendMessage, lines, qimenJia, qimenMethod]);
 
   // Handoff Logic
   useEffect(() => {
@@ -216,6 +218,33 @@ export default function IChingApp({
               </button>
             ))}
           </div>
+          {qimenJia === '时' && (
+            <div role="radiogroup" aria-label="奇门定局方法" className="flex gap-2 mt-3">
+              {([['拆补', '拆补法', '以节气日（含中气）划分局数'], ['置闰', '置闰法', '统宗超神接气，芒种/大雪置闰']] as const).map(([value, label, hint]) => (
+                <button
+                  key={value}
+                  id={value === '拆补' ? 'qimen-method-chai' : 'qimen-method-zhi'}
+                  type="button"
+                  role="radio"
+                  aria-checked={qimenMethod === value}
+                  tabIndex={qimenMethod === value ? 0 : -1}
+                  title={hint}
+                  onClick={() => setQimenMethod(value)}
+                  onKeyDown={(e) => {
+                    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+                    if (!keys.includes(e.key)) return;
+                    e.preventDefault();
+                    const next: '拆补' | '置闰' = qimenMethod === '拆补' ? '置闰' : '拆补';
+                    setQimenMethod(next);
+                    document.getElementById(next === '拆补' ? 'qimen-method-chai' : 'qimen-method-zhi')?.focus();
+                  }}
+                  className={`px-3 py-1.5 rounded-full font-serif text-xs border transition-colors ${qimenMethod === value ? 'bg-amber-600/30 border-amber-400 text-amber-100' : 'border-amber-500/20 text-amber-200/60 hover:border-amber-400/50'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <button 
           id="qimen-trigger" 

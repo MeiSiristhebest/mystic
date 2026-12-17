@@ -6,7 +6,7 @@
 import { BaziService, BaziCalculationResult, BaziChart } from "./baziService";
 import { ZiweiService } from "./ziweiService";
 import { QiMenService, QiMenResult } from "./qimenService";
-import type { JiaType } from "@/lib/qimen/engine";
+import type { DingJuMethod, JiaType } from "@/lib/qimen/engine";
 import { ZiweiChart, Pattern } from "@/lib/ziwei";
 import { BirthContext, DomainEvaluationResult } from "@/lib/contracts/types";
 
@@ -55,7 +55,7 @@ export class EasternService {
     return ZiweiService.getZiweiDomainEvaluation(birthDateOrContext, hour, gender);
   }
 
-  static getQiMen(date: Date, jia: JiaType = "时"): QiMenResult {
-    return QiMenService.getQiMen(date, jia);
+  static getQiMen(date: Date, jia: JiaType = "时", method: DingJuMethod = "拆补"): QiMenResult {
+    return QiMenService.getQiMen(date, jia, method);
   }
 }
