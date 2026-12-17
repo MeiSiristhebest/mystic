@@ -9,7 +9,7 @@ type Dt = { year: number; month: number; day: number; hour: number; minute: numb
  *
  * - 日家：与 thundermeng/qimen（MIT）的参照结果对比：局、阴阳、元、值使门、盘面、八神、值符。
  *   参照数据只覆盖 2026 年 1–12 月的部分日期，不含冬至之后的窗口，因此冬至切换另有专项检查。
- * - 拆补：节气按日历日划分（含中气），以《神奇之门》书例校验。
+ * - 拆补：自交节瞬间换局（精确到秒，北京时间），与主流拆补口径一致；《神奇之门》szm-sport-05 为已知差异。
  * - 八神按《烟波钓叟歌》：阳遁勾陈、朱雀，阴遁白虎、玄武。thundermeng 阳遁用白虎、玄武，
  *   比较时按 白虎→勾陈、玄武→朱雀 映射（已知约定差异）。
  */
@@ -104,13 +104,14 @@ export function testQimenRijiaSuite() {
   const b = computeQimenChart({ year: 2026, month: 3, day: 10, hour: 14, minute: 20 }, { method: "拆补", jia: "时" });
   check("default options equal explicit 拆补 + 时家", JSON.stringify(a) === JSON.stringify(b));
 
-  // ── 6. 拆补：节气按日历日划分（《神奇之门》书例 szm-sport-05 校验）────────
-  // 1998-07-07 小暑交节为 15:30，书例 10:00 仍记为小暑·阴遁 2 局（中元）。
-  const sportCase = computeQimenChart({ year: 1998, month: 7, day: 7, hour: 10, minute: 0 });
+  // ── 6. 拆补：自交节瞬间换局（1998-07-07 小暑交节 15:30:25）────────────────
+  // 交节前为夏至·阴遁3，交节后为小暑·阴遁2。书例 szm-sport-05（10:00 记为小暑·阴遁2）为已知差异。
+  const before = computeQimenChart({ year: 1998, month: 7, day: 7, hour: 15, minute: 29 });
+  const after = computeQimenChart({ year: 1998, month: 7, day: 7, hour: 15, minute: 31 });
   check(
-    "拆补 uses calendar-day 节: 1998-07-07 10:00 is 小暑 阴遁 2 (book szm-sport-05), before 15:30 交节",
-    sportCase.jie === "小暑" && sportCase.dun === "阴遁" && sportCase.ju === 2,
-    `jie=${sportCase.jie} ${sportCase.dun}${sportCase.ju}`,
+    "拆补 switches at exact 交节: 15:29 夏至 阴遁3, 15:31 小暑 阴遁2 (1998-07-07)",
+    before.jie === "夏至" && before.dun === "阴遁" && before.ju === 3 && after.jie === "小暑" && after.dun === "阴遁" && after.ju === 2,
+    `before=${before.jie} ${before.dun}${before.ju} after=${after.jie} ${after.dun}${after.ju}`,
   );
 
   // ── 7. 日家：冬至之后切换为阳遁（修复：冬至候选节气跨年）─────────────────

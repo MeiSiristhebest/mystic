@@ -1,10 +1,10 @@
 /**
  * 奇门遁甲排盘引擎（拆补法定局、时家转盘）。
  *
- * 规则约定（与张志春《神奇之门》拆补法一致，由书中案例校验）：
+ * 规则约定（拆补法口径：自交节瞬间换局；《神奇之门》书例 28/28 吻合，szm-sport-05 为已知差异）：
  * - 日柱用历法的「精确日柱」，即晚子时（23:00）即换次日。
  * - 定局：取日的符头（甲或己日），符头地支决定上 / 中 / 下元；
- *   局数取二十四节气（含中气）中当日所处的那一个，三元查表。
+ *   局数取交节时刻已到的最近一个节气（含中气，精确到秒），三元查表。
  * - 地盘：三奇六仪按局数在九宫排布；阳遁顺排，阴遁逆排。
  * - 天盘：值符星带着地盘干转到时干所在宫，其余星随之转动。
  * - 人盘：值使门由旬首六仪宫按时干数移动（阴遁逆数），其余八门沿环顺时针排布（转盘，环序不随阴阳遁改变）。
@@ -150,7 +150,8 @@ export function computeQimenChart(input: QimenInput, options: QimenOptions = {})
   } else if (method === "拆补") {
     // 符头（甲或己日）决定三元；节气取当前节气（含中气）
     const fuTouZhi = DI_ZHI[(dayZhiIdx - (dayGanIdx % 5) + 12) % 12];
-    jie = lunar.getPrevJieQi(true).getName();
+    // 拆补：自交节瞬间换局（取交节时刻已到的最近节气，精确到秒，北京时间）
+    jie = lunar.getPrevJieQi(false).getName();
     const entry = JU_TABLE[jie];
     if (!entry) throw new Error(`节气 ${jie} 无局数`);
     const yuanIdx = yuanOfFuTou(fuTouZhi);
