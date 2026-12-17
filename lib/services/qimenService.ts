@@ -45,7 +45,7 @@ export class QiMenService {
     // 日家自成定局，不接受 method；时家按所选定局方法（拆补 / 置闰）
     const chart = computeQimenChart(t, jia === "日" ? { jia } : { jia, method });
     // 当前节气（日家的 chart.jie 为定局的冬至/夏至锚点，不是当前节气）
-    const currentJie = Solar.fromYmdHms(t.year, t.month, t.day, t.hour, t.minute, t.second).getLunar().getPrevJieQi(true).getName();
+    const currentJie = Solar.fromYmdHms(t.year, t.month, t.day, t.hour, t.minute, t.second).getLunar().getPrevJieQi(false).getName();  // 与拆补定局同一口径：交节瞬间（精确到秒）
     return {
       jieQi: currentJie,
       baZi: [chart.yearPillar, chart.monthPillar, chart.dayPillar, chart.hourPillar],

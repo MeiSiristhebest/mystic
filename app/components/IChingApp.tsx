@@ -38,7 +38,7 @@ export default function IChingApp({
   const [question, setQuestion] = useState('');
   // 奇门排盘方式：时家（默认，当前时辰起局）或日家（当日干支起局）
   const [qimenJia, setQimenJia] = useState<'时' | '日'>('时');
-  // 定局方法（仅时家生效）：拆补（默认，按节气日）或置闰（统宗超神接气）
+  // 定局方法（仅时家生效）：拆补（默认，自交节瞬间换局）或置闰（统宗超神接气）
   const [qimenMethod, setQimenMethod] = useState<'拆补' | '置闰'>('拆补');
   const [error, setError] = useState('');
   const [chatInput, setChatInput] = useState('');
@@ -220,7 +220,7 @@ export default function IChingApp({
           </div>
           {qimenJia === '时' && (
             <div role="radiogroup" aria-label="奇门定局方法" className="flex gap-2 mt-3">
-              {([['拆补', '拆补法', '以节气日（含中气）划分局数'], ['置闰', '置闰法', '统宗超神接气，芒种/大雪置闰']] as const).map(([value, label, hint]) => (
+              {([['拆补', '拆补法', '自交节瞬间换局（含中气）'], ['置闰', '置闰法', '统宗超神接气，芒种/大雪置闰']] as const).map(([value, label, hint]) => (
                 <button
                   key={value}
                   id={value === '拆补' ? 'qimen-method-chai' : 'qimen-method-zhi'}

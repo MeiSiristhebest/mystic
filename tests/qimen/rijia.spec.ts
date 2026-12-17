@@ -106,12 +106,19 @@ export function testQimenRijiaSuite() {
 
   // ── 6. 拆补：自交节瞬间换局（1998-07-07 小暑交节 15:30:25）────────────────
   // 交节前为夏至·阴遁3，交节后为小暑·阴遁2。书例 szm-sport-05（10:00 记为小暑·阴遁2）为已知差异。
-  const before = computeQimenChart({ year: 1998, month: 7, day: 7, hour: 15, minute: 29 });
-  const after = computeQimenChart({ year: 1998, month: 7, day: 7, hour: 15, minute: 31 });
+  // 交节精确到秒：1998-07-07 小暑 15:30:25。在 15:30:24 与 15:30:25 之间切换，不能靠整分钟判断。
+  const probe = (sec: number, min: number) => computeQimenChart({ year: 1998, month: 7, day: 7, hour: 15, minute: min, second: sec });
+  const p24 = probe(24, 30);
+  const p25 = probe(25, 30);
+  const p26 = probe(26, 30);
+  const p59 = probe(59, 29);
   check(
-    "拆补 switches at exact 交节: 15:29 夏至 阴遁3, 15:31 小暑 阴遁2 (1998-07-07)",
-    before.jie === "夏至" && before.dun === "阴遁" && before.ju === 3 && after.jie === "小暑" && after.dun === "阴遁" && after.ju === 2,
-    `before=${before.jie} ${before.dun}${before.ju} after=${after.jie} ${after.dun}${after.ju}`,
+    "拆补 switches at exact 交节 second: 15:29:59 夏至·阴遁3, 15:30:24 夏至·阴遁3, 15:30:25 小暑·阴遁2, 15:30:26 小暑·阴遁2",
+    p59.jie === "夏至" && p59.dun === "阴遁" && p59.ju === 3 &&
+      p24.jie === "夏至" && p24.dun === "阴遁" && p24.ju === 3 &&
+      p25.jie === "小暑" && p25.dun === "阴遁" && p25.ju === 2 &&
+      p26.jie === "小暑" && p26.dun === "阴遁" && p26.ju === 2,
+    `59=${p59.jie}${p59.ju} 24=${p24.jie}${p24.ju} 25=${p25.jie}${p25.ju} 26=${p26.jie}${p26.ju}`,
   );
 
   // ── 7. 日家：冬至之后切换为阳遁（修复：冬至候选节气跨年）─────────────────
