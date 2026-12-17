@@ -48,7 +48,7 @@ export function testQimenZhiRunRiJiaSuite() {
     [0, "五月十六甲子 闰奇上", "阳遁", 6],
     [5, "五月二十一己巳 闰奇中", "阳遁", 3],
     [10, "五月二十六甲戌 闰奇下", "阳遁", 9],
-    [14, "五月三十戊寅 闰奇终", "阳遁", 9],
+    [14, "六月初一戊寅 闰奇终", "阳遁", 9],
     [15, "六月初二己卯 夏至上", "阴遁", 9],
   ];
   const tzBad: string[] = [];
@@ -82,7 +82,12 @@ export function testQimenZhiRunRiJiaSuite() {
   // ── 1b. 《神奇之门》书例（参考，非权威） ───────────────────────────────────
   // 以统宗为准。job-03、law-02 为冬至超神 8 日：统宗置闰，《神奇之门》不置闰，故按统宗这两例不应吻合。
   // 其余 3 例（marriage-02、lost-01、health-01）须吻合。
-  const KNOWN_TONGZONG_CONFLICT = new Set(["szm-job-03", "szm-law-02"]);
+  // 统宗模型对这两例的输出（钉住，防止无意改动）。书例为另一结果：job-03 阳2 天柱/惊，law-02 阳1 天蓬/休。
+  const KNOWN_TONGZONG_CONFLICT: Record<string, { dun: string; ju: number; zhiFu: string; zhiShi: string }> = {
+    "szm-job-03": { dun: "阳遁", ju: 1, zhiFu: "天心", zhiShi: "开" },
+    "szm-law-02": { dun: "阴遁", ju: 4, zhiFu: "天辅", zhiShi: "杜" },
+  };
+  const conflictIds = Object.keys(KNOWN_TONGZONG_CONFLICT);
   const excluded = qimenBookCases.excluded as Array<{
     id: string;
     datetime: Dt;
@@ -100,21 +105,24 @@ export function testQimenZhiRunRiJiaSuite() {
       ch.ju === c.juNumber &&
       (c.zhiFu === undefined || ch.zhiFu === c.zhiFu) &&
       (c.zhiShi === undefined || ch.zhiShi === c.zhiShi);
-    if (KNOWN_TONGZONG_CONFLICT.has(c.id)) {
-      if (ok) zrUnexpectedMatch.push(c.id);
+    const pin = KNOWN_TONGZONG_CONFLICT[c.id];
+    if (pin) {
+      const pinned = ch.dun === pin.dun && ch.ju === pin.ju && ch.zhiFu === pin.zhiFu && ch.zhiShi === pin.zhiShi;
+      if (!pinned) zrUnexpectedMatch.push(`${c.id}: got ${ch.dun}${ch.ju} ${ch.zhiFu}/${ch.zhiShi} want pinned ${pin.dun}${pin.ju} ${pin.zhiFu}/${pin.zhiShi}`);
+      if (ok) zrUnexpectedMatch.push(`${c.id}: now matches book (口径已变，须重新审视)`);
     } else if (!ok) {
       zrBad.push(`${c.id}: got ${ch.dun}${ch.ju} ${ch.zhiFu}/${ch.zhiShi} want ${c.dunType}${c.juNumber} ${c.zhiFu}/${c.zhiShi}`);
     }
   }
   check(
-    `神奇之门 书例（参考）：${excluded.length - KNOWN_TONGZONG_CONFLICT.size}/${excluded.length - KNOWN_TONGZONG_CONFLICT.size} 非冲突例吻合；job-03、law-02 按统宗不吻合（已知差异）`,
+    `神奇之门 书例（参考）：${excluded.length - conflictIds.length}/${excluded.length - conflictIds.length} 非冲突例吻合；job-03、law-02 为已知差异，按统宗模型钉住局与值符值使`,
     zrBad.length === 0,
     zrBad.join("; "),
   );
   check(
-    `已知差异例按统宗仍不吻合（若吻合，说明与统宗的口径已变，须重新审视）`,
+    `已知差异例：统宗模型输出与钉住值一致，且未吻合书例`,
     zrUnexpectedMatch.length === 0,
-    zrUnexpectedMatch.join(", "),
+    zrUnexpectedMatch.join("; "),
   );
 
   // 同一批书例若用拆补法，应当不全部吻合——说明两种定局确实不同。
