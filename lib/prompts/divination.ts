@@ -15,7 +15,7 @@ export const getIChingPrompt = ({ type, question, profileContext, data }: IChing
     const chartText = renderQimenChart(data?.chart);
   const timeText = formatQimenTime(data?.chart) || new Date().toLocaleString('zh-CN');
     return `
-<instruction>这是一次极其严谨的奇门遁甲（时家奇门）时空排盘与推演。请精细端详提供的节气、干支与落宫数据，进行多维断算。</instruction>
+<instruction>这是一次极其严谨的奇门遁甲（${data?.chart?.jia === '日' ? '日家奇门' : '时家奇门'}）时空排盘与推演。请精细端详提供的节气、干支与落宫数据，进行多维断算。</instruction>
 <divination_context>
   <method>奇门遁甲时空局推演</method>
   <time>${timeText}</time>

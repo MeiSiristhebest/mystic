@@ -36,6 +36,8 @@ export default function IChingApp({
 }: IChingAppProps) {
   const [mode, setMode] = useState(initialMode);
   const [question, setQuestion] = useState('');
+  // 奇门排盘方式：时家（默认，当前时辰起局）或日家（当日干支起局）
+  const [qimenJia, setQimenJia] = useState<'时' | '日'>('时');
   const [error, setError] = useState('');
   const [chatInput, setChatInput] = useState('');
   const posterRef = useRef<HTMLDivElement>(null);
@@ -85,7 +87,7 @@ export default function IChingApp({
       if (activeLines.length !== 6) return;
       promptData = { ...promptData, lines: activeLines };
     } else if (type === 'qimen') {
-      const qimenData = await getQiMenServerData(new Date());
+      const qimenData = await getQiMenServerData(new Date(), qimenJia);
       qimenChart = qimenData.chart;
       promptData = { ...promptData, ...qimenData };
     }
@@ -101,7 +103,7 @@ export default function IChingApp({
       title: question ? `易经占卜：${question}` : '易经占卜',
       details: { data: { method: type, question, hexagrams: lines, qimen: qimenChart } }
     }, undefined, question || `开启${type === 'meihua' ? '梅花易数' : type === 'qimen' ? '奇门遁甲' : '六爻占卜'}推演`);
-  }, [getProfileContext, question, calculateMeihua, num1, num2, setLines, sendMessage, lines]);
+  }, [getProfileContext, question, calculateMeihua, num1, num2, setLines, sendMessage, lines, qimenJia]);
 
   // Handoff Logic
   useEffect(() => {
@@ -187,8 +189,24 @@ export default function IChingApp({
         <div className="flex flex-col items-center justify-center mb-8 min-h-[200px] w-full bg-black/30 rounded-2xl p-6 border border-amber-500/20">
           <Map className="w-16 h-16 text-amber-500/40 mb-4 animate-pulse" />
           <p className="text-amber-200/80 font-serif text-center max-w-md leading-relaxed">
-            奇门遁甲以当前时辰为基准排盘。<br/>输入心中所求后开启天地人神推演。
+            {qimenJia === '时' ? '奇门遁甲以当前时辰为基准排盘。' : '奇门遁甲以当日干支为基准排盘（日家）。'}<br/>输入心中所求后开启天地人神推演。
           </p>
+          <div role="radiogroup" aria-label="奇门排盘方式" className="flex gap-2 mt-5">
+            {([['时', '时家', '以当前时辰起局'], ['日', '日家', '以当日干支起局']] as const).map(([value, label, hint]) => (
+              <button
+                key={value}
+                id={value === '时' ? 'qimen-jia-shi' : 'qimen-jia-ri'}
+                type="button"
+                role="radio"
+                aria-checked={qimenJia === value}
+                title={hint}
+                onClick={() => setQimenJia(value)}
+                className={`px-4 py-2 rounded-full font-serif text-sm border transition-colors ${qimenJia === value ? 'bg-amber-600/30 border-amber-400 text-amber-100' : 'border-amber-500/20 text-amber-200/60 hover:border-amber-400/50'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <button 
           id="qimen-trigger" 

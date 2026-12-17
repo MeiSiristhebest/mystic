@@ -50,8 +50,8 @@ export async function getZiweiDomainEvaluationServerData(birthDate: string, hour
 /**
  * Server-side Qi Men calculation.
  */
-export async function getQiMenServerData(date: Date) {
-  return EasternService.getQiMen(date);
+export async function getQiMenServerData(date: Date, jia: "时" | "日" = "时") {
+  return EasternService.getQiMen(date, jia);
 }
 
 /**

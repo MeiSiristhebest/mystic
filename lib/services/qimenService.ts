@@ -1,4 +1,4 @@
-import { computeQimenChart, type QimenChart } from "@/lib/qimen/engine";
+import { computeQimenChart, type JiaType, type QimenChart } from "@/lib/qimen/engine";
 
 export interface QiMenResult {
   /** 当前节气（拆补法所用的节） */
@@ -36,11 +36,12 @@ function beijingParts(date: Date) {
 
 export class QiMenService {
   /**
-   * 拆补法奇门遁甲排盘（时家、转盘），以北京时间起局。
+   * 拆补法奇门遁甲排盘（转盘），以北京时间起局。
+   * jia = "时"（默认）以当前时辰起局；jia = "日"（日家）以当日干支起局。
    */
-  static getQiMen(date: Date): QiMenResult {
+  static getQiMen(date: Date, jia: JiaType = "时"): QiMenResult {
     const t = beijingParts(date);
-    const chart = computeQimenChart(t);
+    const chart = computeQimenChart(t, { jia });
     return {
       jieQi: chart.jie,
       baZi: [chart.yearPillar, chart.monthPillar, chart.dayPillar, chart.hourPillar],
