@@ -9,11 +9,12 @@ type Dt = { year: number; month: number; day: number; hour: number; minute: numb
  *
  * - 日家：与 thundermeng/qimen（MIT）的参照结果对比：局、阴阳、元、值使门、盘面、八神、值符。
  *   参照数据只覆盖 2026 年 1–12 月的部分日期，不含冬至之后的窗口，因此冬至切换另有专项检查。
- * - 拆补：节气以精确交节时刻划分（含中气）。
- * - 阴遁八神为白虎、玄武（《烟波钓叟歌》），与 thundermeng 一致。
+ * - 拆补：节气按日历日划分（含中气），以《神奇之门》书例校验。
+ * - 八神按《烟波钓叟歌》：阳遁勾陈、朱雀，阴遁白虎、玄武。thundermeng 阳遁用白虎、玄武，
+ *   比较时按 白虎→勾陈、玄武→朱雀 映射（已知约定差异）。
  */
 export function testQimenRijiaSuite() {
-  console.log("▶ [TEST SUITE] Qi Men 日家 and 拆补 exact jie (thundermeng reference, invariants)");
+  console.log("▶ [TEST SUITE] Qi Men 日家 (thundermeng reference, 冬至/夏至 cycle, invariants)");
 
   let passed = 0;
   let failed = 0;
@@ -45,17 +46,19 @@ export function testQimenRijiaSuite() {
   let zfBad = 0;
   const placeBad: string[] = [];
   for (const r of rows) {
-    const ch = computeQimenChart(r.datetime, { method: "拆补", jia: "日" });
+    const ch = computeQimenChart(r.datetime, { jia: "日" });
     if (ch.ju === r.ju && ch.dun === r.dun && ch.yuan.replace("元", "") === r.yuan) jvOk++;
     if (ch.zhiShi === r.zhiShiDoor) zsOk++;
     let ok = true;
+    if (ch.zhiFu !== r.zhiFuStar) zfBad++;
     for (const b of r.palaces) {
       const p = ch.palaces[b.palace - 1]!;
       if (p.diGan !== b.diGan || p.tianGan !== b.tianGan || p.star !== b.star || p.gate !== b.gate) ok = false;
-      if (ch.zhiFu !== r.zhiFuStar) zfBad++;
       if (b.deity !== undefined) {
         deityN++;
-        if (p.deity === b.deity) deityOk++;
+        // thundermeng 阳遁用白虎/玄武；本项目阳遁用勾陈/朱雀（标准排法），按此映射比较
+        const want = r.dun === "阳遁" ? (({ 白虎: "勾陈", 玄武: "朱雀" }) as Record<string, string>)[b.deity] ?? b.deity : b.deity;
+        if (p.deity === want) deityOk++;
       }
     }
     if (ok) placeOk++;
@@ -68,7 +71,11 @@ export function testQimenRijiaSuite() {
     placeOk === rows.length,
     placeBad.slice(0, 3).join("; "),
   );
-  check(`日家 八神 matches thundermeng ${deityOk}/${deityN}`, deityOk === deityN, `${deityOk}/${deityN}`);
+  check(
+    `日家 八神 matches thundermeng ${deityOk}/${deityN} (阳遁 白虎/玄武 mapped to 勾陈/朱雀)`,
+    deityOk === deityN,
+    `${deityOk}/${deityN}`,
+  );
   check(`日家 值符星 matches thundermeng ${rows.length - zfBad}/${rows.length}`, zfBad === 0);
 
   // ── 4. 日家：旬首取自日柱 ───────────────────────────────────────────────
@@ -115,13 +122,42 @@ export function testQimenRijiaSuite() {
     `12-20=${beforeZhi.dun} 12-22=${afterZhi.dun}`,
   );
 
-  // ── 8. 阴遁八神为白虎、玄武（与 thundermeng、《烟波钓叟歌》一致）───────────
+  // ── 8. 八神：阳遁勾陈/朱雀，阴遁白虎/玄武（《烟波钓叟歌》）──────────────────
   const yinChart = computeQimenChart({ year: 2026, month: 7, day: 10, hour: 10, minute: 0 });
   const deitiesYin = yinChart.palaces.map((p) => p.deity);
   check(
     "阴遁八神 uses 白虎/玄武 (not 勾陈/朱雀)",
     yinChart.dun === "阴遁" && deitiesYin.includes("白虎") && deitiesYin.includes("玄武") && !deitiesYin.includes("勾陈") && !deitiesYin.includes("朱雀"),
     deitiesYin.join(","),
+  );
+  const yangChart = computeQimenChart({ year: 2026, month: 1, day: 10, hour: 10, minute: 0 });
+  const deitiesYang = yangChart.palaces.map((p) => p.deity);
+  check(
+    "阳遁八神 uses 勾陈/朱雀 (not 白虎/玄武)",
+    yangChart.dun === "阳遁" && deitiesYang.includes("勾陈") && deitiesYang.includes("朱雀") && !deitiesYang.includes("白虎") && !deitiesYang.includes("玄武"),
+    deitiesYang.join(","),
+  );
+
+  // ── 9. 日家：冬至/夏至切换在 1990–2030 每年都成立（跨年候选节气回归）──────────
+  const crossBad: string[] = [];
+  let crossN = 0;
+  for (let y = 1990; y <= 2030; y++) {
+    const probes: Array<[number, number, string]> = [
+      [6, 20, "阳遁"],
+      [6, 22, "阴遁"],
+      [12, 20, "阴遁"],
+      [12, 22, "阳遁"],
+    ];
+    for (const [m, d, want] of probes) {
+      crossN++;
+      const ch = computeQimenChart({ year: y, month: m, day: d, hour: 12, minute: 0 }, { jia: "日" });
+      if (ch.dun !== want) crossBad.push(`${y}-${m}-${d}=${ch.dun}`);
+    }
+  }
+  check(
+    `日家 solstice flips hold every year 1990–2030 (${crossN - crossBad.length}/${crossN})`,
+    crossBad.length === 0,
+    crossBad.slice(0, 5).join(" "),
   );
 
   return { passed, failed };

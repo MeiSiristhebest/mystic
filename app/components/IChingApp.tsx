@@ -199,8 +199,17 @@ export default function IChingApp({
                 type="button"
                 role="radio"
                 aria-checked={qimenJia === value}
+                tabIndex={qimenJia === value ? 0 : -1}
                 title={hint}
                 onClick={() => setQimenJia(value)}
+                onKeyDown={(e) => {
+                  const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+                  if (!keys.includes(e.key)) return;
+                  e.preventDefault();
+                  const next: '时' | '日' = qimenJia === '时' ? '日' : '时';
+                  setQimenJia(next);
+                  document.getElementById(next === '时' ? 'qimen-jia-shi' : 'qimen-jia-ri')?.focus();
+                }}
                 className={`px-4 py-2 rounded-full font-serif text-sm border transition-colors ${qimenJia === value ? 'bg-amber-600/30 border-amber-400 text-amber-100' : 'border-amber-500/20 text-amber-200/60 hover:border-amber-400/50'}`}
               >
                 {label}

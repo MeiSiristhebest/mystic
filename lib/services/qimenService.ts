@@ -1,4 +1,5 @@
 import { computeQimenChart, type JiaType, type QimenChart } from "@/lib/qimen/engine";
+import { Solar } from "lunar-javascript";
 
 export interface QiMenResult {
   /** 当前节气（拆补法所用的节） */
@@ -42,8 +43,10 @@ export class QiMenService {
   static getQiMen(date: Date, jia: JiaType = "时"): QiMenResult {
     const t = beijingParts(date);
     const chart = computeQimenChart(t, { jia });
+    // 当前节气（日家的 chart.jie 为定局的冬至/夏至锚点，不是当前节气）
+    const currentJie = Solar.fromYmdHms(t.year, t.month, t.day, t.hour, t.minute, t.second).getLunar().getPrevJieQi(true).getName();
     return {
-      jieQi: chart.jie,
+      jieQi: currentJie,
       baZi: [chart.yearPillar, chart.monthPillar, chart.dayPillar, chart.hourPillar],
       isDaylight: t.hour >= 6 && t.hour < 18,
       chart,

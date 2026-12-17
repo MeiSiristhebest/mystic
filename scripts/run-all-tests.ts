@@ -10,7 +10,7 @@ import { testAiRouteSuite } from "../tests/api/ai-route.spec";
 import { testGarbledTextSuite } from "../tests/text/garbled.spec";
 import { testSecuritySuite } from "../tests/api/security.spec";
 import { testQimenSuite } from "../tests/qimen/chaibu.spec";
-import { testQimenRijiaSuite } from "../tests/qimen/rijia.spec";
+import { testQimenZhiRunRiJiaSuite } from "../tests/qimen/zhirun-rijia.spec";
 
 async function main() {
   console.log("================================================================================");
@@ -80,9 +80,9 @@ async function main() {
   totalFailed += rQimen.failed;
   console.log();
 
-  const rQimenRijia = testQimenRijiaSuite();
-  totalPassed += rQimenRijia.passed;
-  totalFailed += rQimenRijia.failed;
+  const rQimenZr = testQimenZhiRunRiJiaSuite();
+  totalPassed += rQimenZr.passed;
+  totalFailed += rQimenZr.failed;
   console.log();
 
   console.log("================================================================================");

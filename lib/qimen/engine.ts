@@ -13,6 +13,7 @@
 
 import { Solar } from "lunar-javascript";
 import { riJiaJu } from "./rijia";
+import { gzIndexOf, zhiRunJu } from "./zhirun";
 import {
   BRANCH_PALACE,
   DEITY_YANG,
@@ -75,13 +76,13 @@ export interface QimenChart {
   palaces: QimenPalace[];
 }
 
-export type DingJuMethod = "拆补";
+export type DingJuMethod = "拆补" | "置闰";
 /** 实际采用的定局规则：日家使用自身的冬至/夏至定局，不属于拆补或置闰。 */
 export type DingJuRule = DingJuMethod | "日家定局";
 export type JiaType = "时" | "日";
 
 export interface QimenOptions {
-  /** 定局方法（目前仅拆补法；日家自成定局，不使用此项） */
+  /** 定局方法，默认拆补法 */
   method?: DingJuMethod;
   /** 以时柱还是日柱排盘（时家 / 日家），默认时家 */
   jia?: JiaType;
@@ -113,6 +114,9 @@ export function computeQimenChart(input: QimenInput, options: QimenOptions = {})
   const second = input.second ?? 0;
   const method: DingJuMethod = options.method ?? "拆补";
   const jia: JiaType = options.jia ?? "时";
+  if (jia === "日" && options.method !== undefined && options.method !== "拆补") {
+    throw new Error("日家自成定局（冬至/夏至起算），不接受 method=置闰");
+  }
   const solar = Solar.fromYmdHms(year, month, day, hour, minute, second);
   const lunar = solar.getLunar();
   // 有效日：23:00 起换日（晚子时），与日柱一致。置闰、日家的节气与距节天数均按此日计算。
@@ -133,16 +137,15 @@ export function computeQimenChart(input: QimenInput, options: QimenOptions = {})
   let yuan: Yuan;
   let jie: string;
   if (jia === "日") {
-    // 日家自成定局（冬至/夏至起算的六十甲子周期），不使用拆补的节气局数表
+    // 日家自成定局（冬至/夏至起算的六十甲子周期），不使用拆补 / 置闰的节气局数表
     const r = riJiaJu(effYear, effMonth, effDay);
     dun = r.dun;
     ju = r.ju;
     yuan = r.yuan;
     jie = r.anchor;
-  } else {
+  } else if (method === "拆补") {
     // 符头（甲或己日）决定三元；节气取当前节气（含中气）
     const fuTouZhi = DI_ZHI[(dayZhiIdx - (dayGanIdx % 5) + 12) % 12];
-    // 节气取当前节气（含中气），按日历日划分：交节当日整日即为新节气（《神奇之门》书例校验）
     jie = lunar.getPrevJieQi(true).getName();
     const entry = JU_TABLE[jie];
     if (!entry) throw new Error(`节气 ${jie} 无局数`);
@@ -150,6 +153,31 @@ export function computeQimenChart(input: QimenInput, options: QimenOptions = {})
     yuan = YUAN_NAMES[yuanIdx];
     ju = entry.ju[yuanIdx];
     dun = entry.dun;
+  } else {
+    // 置闰（超神接气）：以节气交节日起算的天数判定，需要前一节、当前节、下一节
+    const effLunar = effSolar.getLunar();
+    const msPerDay = 86400000;
+    const utc = (s: { getYear(): number; getMonth(): number; getDay(): number }) =>
+      Date.UTC(s.getYear(), s.getMonth() - 1, s.getDay());
+    const cur = effLunar.getPrevJieQi(true);
+    const curSolar = cur.getSolar();
+    const prevJ = curSolar.nextDay(-1).getLunar().getPrevJieQi(true);
+    const prevSolar = prevJ.getSolar();
+    const nextJ = effLunar.getNextJieQi(true);
+    const nextSolar = nextJ.getSolar();
+    const r = zhiRunJu({
+      term: cur.getName(),
+      prevTerm: prevJ.getName(),
+      nextTerm: nextJ.getName(),
+      dayGzIndex: gzIndexOf(dayGan, dayZhi),
+      daysSinceTerm: Math.round((Date.UTC(effYear, effMonth - 1, effDay) - utc(curSolar)) / msPerDay),
+      daysPrevToTerm: Math.round((utc(curSolar) - utc(prevSolar)) / msPerDay),
+      daysTermToNext: Math.round((utc(nextSolar) - utc(curSolar)) / msPerDay),
+    });
+    dun = r.dun;
+    ju = r.ju;
+    yuan = r.yuan;
+    jie = r.effectiveTerm;
   }
 
   // 3. 时柱（五鼠遁，由精确日干推出）。盘面按时家用时柱，按日家用日柱。
