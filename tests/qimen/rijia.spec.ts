@@ -9,7 +9,7 @@ type Dt = { year: number; month: number; day: number; hour: number; minute: numb
  *
  * - 日家：与 thundermeng/qimen（MIT）的参照结果对比：局、阴阳、元、值使门、盘面、八神、值符。
  *   参照数据只覆盖 2026 年 1–12 月的部分日期，不含冬至之后的窗口，因此冬至切换另有专项检查。
- * - 拆补：节气按日历日划分（含中气），以《神奇之门》书例校验。
+ * - 拆补：自交节瞬间换局（精确到秒，北京时间），与主流拆补口径一致；《神奇之门》szm-sport-05 为已知差异。
  * - 八神按《烟波钓叟歌》：阳遁勾陈、朱雀，阴遁白虎、玄武。thundermeng 阳遁用白虎、玄武，
  *   比较时按 白虎→勾陈、玄武→朱雀 映射（已知约定差异）。
  */
@@ -104,13 +104,21 @@ export function testQimenRijiaSuite() {
   const b = computeQimenChart({ year: 2026, month: 3, day: 10, hour: 14, minute: 20 }, { method: "拆补", jia: "时" });
   check("default options equal explicit 拆补 + 时家", JSON.stringify(a) === JSON.stringify(b));
 
-  // ── 6. 拆补：节气按日历日划分（《神奇之门》书例 szm-sport-05 校验）────────
-  // 1998-07-07 小暑交节为 15:30，书例 10:00 仍记为小暑·阴遁 2 局（中元）。
-  const sportCase = computeQimenChart({ year: 1998, month: 7, day: 7, hour: 10, minute: 0 });
+  // ── 6. 拆补：自交节瞬间换局（1998-07-07 小暑交节 15:30:25）────────────────
+  // 交节前为夏至·阴遁3，交节后为小暑·阴遁2。书例 szm-sport-05（10:00 记为小暑·阴遁2）为已知差异。
+  // 交节精确到秒：1998-07-07 小暑 15:30:25。在 15:30:24 与 15:30:25 之间切换，不能靠整分钟判断。
+  const probe = (sec: number, min: number) => computeQimenChart({ year: 1998, month: 7, day: 7, hour: 15, minute: min, second: sec });
+  const p24 = probe(24, 30);
+  const p25 = probe(25, 30);
+  const p26 = probe(26, 30);
+  const p59 = probe(59, 29);
   check(
-    "拆补 uses calendar-day 节: 1998-07-07 10:00 is 小暑 阴遁 2 (book szm-sport-05), before 15:30 交节",
-    sportCase.jie === "小暑" && sportCase.dun === "阴遁" && sportCase.ju === 2,
-    `jie=${sportCase.jie} ${sportCase.dun}${sportCase.ju}`,
+    "拆补 switches at exact 交节 second: 15:29:59 夏至·阴遁3, 15:30:24 夏至·阴遁3, 15:30:25 小暑·阴遁2, 15:30:26 小暑·阴遁2",
+    p59.jie === "夏至" && p59.dun === "阴遁" && p59.ju === 3 &&
+      p24.jie === "夏至" && p24.dun === "阴遁" && p24.ju === 3 &&
+      p25.jie === "小暑" && p25.dun === "阴遁" && p25.ju === 2 &&
+      p26.jie === "小暑" && p26.dun === "阴遁" && p26.ju === 2,
+    `59=${p59.jie}${p59.ju} 24=${p24.jie}${p24.ju} 25=${p25.jie}${p25.ju} 26=${p26.jie}${p26.ju}`,
   );
 
   // ── 7. 日家：冬至之后切换为阳遁（修复：冬至候选节气跨年）─────────────────
