@@ -13,7 +13,8 @@ type Dt = { year: number; month: number; day: number; hour: number; minute: numb
  *   《神奇之门》书例中 job-03、law-02 与统宗相反（已知差异，不按其修改），其余 3 例须吻合。
  * - 日家：与 thundermeng/qimen（MIT）的日家结果对比。局、阴阳、元、值使门全部吻合；
  *   盘面（天盘干、地盘干、九星、八门、值符）在值符不落中五宫时吻合。
- *   阴遁八神的约定与 thundermeng 不同（我们用勾陈、朱雀；它用白虎、玄武），故阴遁八神不比较。
+ *   八神：本项目阳遁用勾陈、朱雀，阴遁用白虎、玄武（《烟波钓叟歌》）；thundermeng 阳遁用白虎、玄武，
+ *   比较时按映射处理（见 rijia.spec.ts）。
  */
 export function testQimenZhiRunRiJiaSuite() {
   console.log("▶ [TEST SUITE] Qi Men 置闰法 and 日家 (book cases, thundermeng reference, invariants)");
@@ -163,7 +164,7 @@ export function testQimenZhiRunRiJiaSuite() {
       const s1 = s0.nextDay(1);
       const late = computeQimenChart({ year: s0.getYear(), month: s0.getMonth(), day: s0.getDay(), hour: 23, minute: 30 }, { ...opt });
       const early = computeQimenChart({ year: s1.getYear(), month: s1.getMonth(), day: s1.getDay(), hour: 0, minute: 30 }, { ...opt });
-      if (late.dayPillar !== early.dayPillar) continue; // 日柱不同（不应发生）则跳过
+      if (late.dayPillar !== early.dayPillar) { lateMismatch++; continue; } // 日柱不同即为失败（晚子时应同日柱）
       if (late.dun !== early.dun || late.ju !== early.ju || late.yuan !== early.yuan) lateMismatch++;
     }
   }
@@ -195,13 +196,15 @@ export function testQimenZhiRunRiJiaSuite() {
     if (ch.ju === r.ju && ch.dun === r.dun && ch.yuan.replace("元", "") === r.yuan) jvOk++;
     if (ch.zhiShi === r.zhiShiDoor) zsOk++;
     let ok = true;
+    if (ch.zhiFu !== r.zhiFuStar) zfBad++; // 每行计一次
     for (const b of r.palaces) {
       const p = ch.palaces[b.palace - 1]!;
       if (p.diGan !== b.diGan || p.tianGan !== b.tianGan || p.star !== b.star || p.gate !== b.gate) ok = false;
-      if (ch.zhiFu !== r.zhiFuStar) zfBad++;
       if (b.deity !== undefined) {
         deityN++;
-        if (p.deity === b.deity) deityOk++;
+        // thundermeng 阳遁用白虎/玄武；本项目阳遁用勾陈/朱雀（《烟波钓叟歌》），按此映射比较
+        const want = r.dun === "阳遁" ? (({ 白虎: "勾陈", 玄武: "朱雀" }) as Record<string, string>)[b.deity] ?? b.deity : b.deity;
+        if (p.deity === want) deityOk++;
       }
     }
     if (ok) placeOk++;

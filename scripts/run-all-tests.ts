@@ -11,6 +11,7 @@ import { testGarbledTextSuite } from "../tests/text/garbled.spec";
 import { testSecuritySuite } from "../tests/api/security.spec";
 import { testQimenSuite } from "../tests/qimen/chaibu.spec";
 import { testQimenZhiRunRiJiaSuite } from "../tests/qimen/zhirun-rijia.spec";
+import { testQimenRijiaSuite } from "../tests/qimen/rijia.spec";
 
 async function main() {
   console.log("================================================================================");
@@ -83,6 +84,11 @@ async function main() {
   const rQimenZr = testQimenZhiRunRiJiaSuite();
   totalPassed += rQimenZr.passed;
   totalFailed += rQimenZr.failed;
+  console.log();
+
+  const rRijia = testQimenRijiaSuite();
+  totalPassed += rRijia.passed;
+  totalFailed += rRijia.failed;
   console.log();
 
   console.log("================================================================================");

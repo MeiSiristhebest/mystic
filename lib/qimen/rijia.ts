@@ -48,7 +48,7 @@ export function riJiaJu(year: number, month: number, day: number): RiJiaJu {
     }
   };
 
-  for (const y of [year - 1, year]) {
+  for (const y of [year - 1, year, year + 1]) {
     pushFrom(Solar.fromYmd(y, 6, 21).getLunar().getJieQiTable() as Record<string, JieQiDate>);
   }
   pushFrom(Solar.fromYmd(year, month, day).getLunar().getJieQiTable() as Record<string, JieQiDate>);

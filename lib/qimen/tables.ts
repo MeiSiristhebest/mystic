@@ -43,9 +43,12 @@ export const JIA_DUN: Record<string, string> = {
   甲子: "戊", 甲戌: "己", 甲申: "庚", 甲午: "辛", 甲辰: "壬", 甲寅: "癸",
 };
 
-/** 八神：阳遁、阴遁各一套（阴遁以勾陈、朱雀替代白虎、玄武）。 */
-export const DEITY_YANG = ["值符", "螣蛇", "太阴", "六合", "白虎", "玄武", "九地", "九天"] as const;
-export const DEITY_YIN = ["值符", "螣蛇", "太阴", "六合", "勾陈", "朱雀", "九地", "九天"] as const;
+/**
+ * 八神（《烟波钓叟歌》）：阳遁顺排用勾陈、朱雀；阴遁逆排用白虎、玄武。
+ * 注：thundermeng 参照数据的阳遁行用白虎、玄武，为其约定，与此不同（测试中已标注）。
+ */
+export const DEITY_YANG = ["值符", "螣蛇", "太阴", "六合", "勾陈", "朱雀", "九地", "九天"] as const;
+export const DEITY_YIN = ["值符", "螣蛇", "太阴", "六合", "白虎", "玄武", "九地", "九天"] as const;
 
 /** 旬首（甲X）→ 六仪、旬空（空亡地支）。 */
 export const XUN: Record<string, { liuYi: string; kong: [DiZhi, DiZhi] }> = {

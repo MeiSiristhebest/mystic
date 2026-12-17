@@ -114,6 +114,10 @@ export function computeQimenChart(input: QimenInput, options: QimenOptions = {})
   const second = input.second ?? 0;
   const method: DingJuMethod = options.method ?? "拆补";
   const jia: JiaType = options.jia ?? "时";
+  // 运行时校验：未知方法不得静默落入置闰分支并保留错误标签
+  if (method !== "拆补" && method !== "置闰") {
+    throw new Error(`不支持的定局方法：${String(method)}`);
+  }
   if (jia === "日" && options.method !== undefined && options.method !== "拆补") {
     throw new Error("日家自成定局（冬至/夏至起算），不接受 method=置闰");
   }
