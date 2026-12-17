@@ -138,10 +138,10 @@ export function testQimenRijiaSuite() {
     deitiesYang.join(","),
   );
 
-  // ── 9. 日家：冬至/夏至切换在 1990–2030 每年都成立（跨年候选节气回归）──────────
+  // ── 9. 日家：冬至/夏至切换在 1900–2100 每年都成立（跨年候选节气回归）──────────
   const crossBad: string[] = [];
   let crossN = 0;
-  for (let y = 1990; y <= 2030; y++) {
+  for (let y = 1900; y <= 2100; y++) {
     const probes: Array<[number, number, string]> = [
       [6, 20, "阳遁"],
       [6, 22, "阴遁"],
@@ -155,7 +155,7 @@ export function testQimenRijiaSuite() {
     }
   }
   check(
-    `日家 solstice flips hold every year 1990–2030 (${crossN - crossBad.length}/${crossN})`,
+    `日家 solstice flips hold every year 1900–2100 (${crossN - crossBad.length}/${crossN})`,
     crossBad.length === 0,
     crossBad.slice(0, 5).join(" "),
   );
