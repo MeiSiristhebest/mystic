@@ -9,7 +9,8 @@ type Dt = { year: number; month: number; day: number; hour: number; minute: numb
 /**
  * 置闰法与日家的测试。
  *
- * - 置闰：统宗 1718 闰奇链须全部吻合；神奇之门 5 个书例中 3 个吻合，2 个与统宗冲突（已知，见测试）。
+ * - 置闰：以《奇门遁甲统宗》卷一为准。统宗 1718 闰奇链须全部吻合。
+ *   《神奇之门》书例中 job-03、law-02 与统宗相反（已知差异，不按其修改），其余 3 例须吻合。
  * - 日家：与 thundermeng/qimen（MIT）的日家结果对比。局、阴阳、元、值使门全部吻合；
  *   盘面（天盘干、地盘干、九星、八门、值符）在值符不落中五宫时吻合。
  *   阴遁八神的约定与 thundermeng 不同（我们用勾陈、朱雀；它用白虎、玄武），故阴遁八神不比较。
@@ -78,9 +79,9 @@ export function testQimenZhiRunRiJiaSuite() {
   const jieOk = after(29).effectiveTerm === "夏至" && after(30).effectiveTerm === "小暑";
   check("闰后符头不重用：6/14 仍为夏至，6/15 起为小暑", jieOk);
 
-  // ── 1b. 置闰：《神奇之门》超神 / 置闰书例 ─────────────────────────────────
-  // 统宗（超神 8 日于二至 → 置闰）与《神奇之门》（同为 8 日 → 超神）在冬至上有冲突：
-  // job-03、law-02 为冬至超神 8 日，统宗置闰，书例不置闰。其余 3 例必须吻合。
+  // ── 1b. 《神奇之门》书例（参考，非权威） ───────────────────────────────────
+  // 以统宗为准。job-03、law-02 为冬至超神 8 日：统宗置闰，《神奇之门》不置闰，故按统宗这两例不应吻合。
+  // 其余 3 例（marriage-02、lost-01、health-01）须吻合。
   const KNOWN_TONGZONG_CONFLICT = new Set(["szm-job-03", "szm-law-02"]);
   const excluded = qimenBookCases.excluded as Array<{
     id: string;
@@ -106,12 +107,12 @@ export function testQimenZhiRunRiJiaSuite() {
     }
   }
   check(
-    `神奇之门 置闰书例：${excluded.length - KNOWN_TONGZONG_CONFLICT.size}/${excluded.length - KNOWN_TONGZONG_CONFLICT.size} 非冲突例吻合（job-03、law-02 为已知的统宗冲突，见上）`,
+    `神奇之门 书例（参考）：${excluded.length - KNOWN_TONGZONG_CONFLICT.size}/${excluded.length - KNOWN_TONGZONG_CONFLICT.size} 非冲突例吻合；job-03、law-02 按统宗不吻合（已知差异）`,
     zrBad.length === 0,
     zrBad.join("; "),
   );
   check(
-    `已知冲突例仍与统宗不同（若吻合，说明冲突已消除，须重新审视）`,
+    `已知差异例按统宗仍不吻合（若吻合，说明与统宗的口径已变，须重新审视）`,
     zrUnexpectedMatch.length === 0,
     zrUnexpectedMatch.join(", "),
   );
